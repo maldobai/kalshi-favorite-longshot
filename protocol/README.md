@@ -1,0 +1,13 @@
+# One future test, NBA-v1
+
+This internal, time-stamped plan is for paper observation only. It is not an external registration. The original discovery set, every price and timing variation examined in it, and all other retrospective checks are outside this evaluation. Do not start a collection without the necessary rights. No trading or automatic collection is part of the repository.
+
+## Locked rule
+
+For each game in the specified series and calendar window, use a contemporaneous fixture list. Identify the two participant contracts by their then-available metadata, never by final outcome. Lock the first published scheduled start observed at least 30 minutes ahead. Use the alphabetically first ticker, record both sides and the published schedule source time, and retain a stable game ID across reschedules. Take one decision per fixture. Late listings, changed starts, schedule gaps, halts and missing data require an audit record. Never reset the timer using a final milestone. Freeze the entire chronological roster, including non-triggers, before joining outcomes.
+
+At 30 minutes before that locked start, form the midpoint of the selected book in USD. Choose the side strictly between 45 and 50 cents at the midpoint. Ignore ties. At the deadline exactly 60 seconds later, use the same side and the most recent complete, sequence-verified book received no later than the deadline. Require at least one displayed contract at that ask. Use the effective taker fee and rounding precision documented at the deadline. Missing or inadequate entry depth leaves an idle trigger. This remains a quote scenario. There are no exchange fills. Include official fractional payouts and documented refunds net of any unreturned fees. Do not silently discard nonbinary results, reopened fixtures or corrections. Outstanding labels block the final test.
+
+## Fixed decision
+
+Analyze once after the exclusive end and all eligible settlements. The single directional null is mean net cents per trigger at or below zero. Count idle triggers at zero. Use the paper's cluster-score standard error with Monday UTC weeks of the decision, a one-sided 5% t test, at least 200 triggers, 30 occupied weeks and 95% decision coverage of the full independently reconciled roster. Also require a positive net after one extra cent per modeled entry. Report every exclusion, matched notional, coverage and idle counts. Do not change the date, price band, side, clock or test after seeing returns. A test without a complete contemporaneous roster and documented input provenance is inconclusive regardless of measured returns. Do not pool these observations with the retrospective screen.
