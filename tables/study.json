@@ -1,0 +1,12 @@
+{
+  "all_but_holm": 1,
+  "eligible": 105721,
+  "ledger_sha256": "ef4dbecc2fb1eae4d18f95155f9373b77b8b6c0470127a04c60be061559b0356",
+  "paired_market_times": 147344,
+  "passed": 0,
+  "positive_full": 348,
+  "primary": 64993,
+  "series": 27,
+  "source_samples": 174,
+  "tests": 1970
+}

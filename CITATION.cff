@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the working paper when referring to this analysis."
+title: "Favorites, Underdogs and Trading Costs"
+type: software
+version: "1.0"
+authors:
+  - family-names: Aldobai
+    given-names: Mohammed
+keywords:
+  - prediction markets
+  - favorite-longshot bias
+  - limit orders
+  - transaction costs
+preferred-citation:
+  type: report
+  title: "Favorites, Underdogs and Trading Costs: A Paired Study of Prices and Limit Orders on Kalshi"
+  authors:
+    - family-names: Aldobai
+      given-names: Mohammed
+  year: 2026
+  version: "1.0"
+  notes: "Independent working paper. Not peer reviewed."
