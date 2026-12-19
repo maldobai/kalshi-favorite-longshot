@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
+from scipy.stats import t as student
 
 from engine.orders import Book
 
@@ -51,33 +52,84 @@ def summarize(label, rows):
 
 
 def selection_effect(rows):
-    """Resample shared UTC dates. Keep both complete and retained sums in each draw."""
+    """Paired nested means, common bootstrap dates, and a cluster score check."""
     cols = ["gap_shift_pp", "u_shift_c", "f_shift_c"]
-    empty = {k + suffix: None for k in cols for suffix in ("", "_lo", "_hi")}
+    output = {k + suffix: None for k in cols for suffix in ("", "_lo", "_hi")}
+    output.update(
+        {
+            k: None
+            for k in (
+                "se_pp",
+                "cr1_lo",
+                "cr1_hi",
+                "cr1_p",
+                "omit_date_sign_changes",
+                "sports",
+                "omit_series_reversals",
+                "omitted_nba",
+                "omitted_nhl",
+                "omitted_ncaam",
+                "omitted_ncaaw",
+            )
+        }
+    )
     if not rows:
-        return empty
-    value = np.array([[1, x["gap"], x["unet"], x["fnet"]] for x in rows])
+        return output
+    values = np.array(
+        [[1, x["gap"], x["unet"], x["fnet"]] for x in rows], dtype=np.float64
+    )
     matched = np.array([x["matched"] for x in rows])
     days, label = np.unique([x["day"] for x in rows], return_inverse=True)
     blocks = np.zeros((len(days), 8))
-    np.add.at(blocks, label, np.hstack([value, value * matched[:, None]]))
-    if len(days) < 4 or not matched.any():
-        return empty
+    np.add.at(blocks, label, np.hstack([values, values * matched[:, None]]))
+    g = len(days)
+    if g < 4 or not matched.any():
+        return output
 
-    def effect(x):
-        return (x[:, 1:4] / x[:, 0, None] - x[:, 5:8] / x[:, 4, None]) / CENT
+    def effect(v):
+        return (v[:, 1:4] / v[:, 0, None] - v[:, 5:8] / v[:, 4, None]) / CENT
 
-    draw = np.random.default_rng(812).integers(0, len(days), size=(10000, len(days)))
-    resampled = blocks[draw].sum(axis=1)
-    # The change is only defined for draws with at least one retained game.
-    ci = np.quantile(effect(resampled[resampled[:, 4] > 0]), [0.025, 0.975], axis=0)
+    totals = blocks.sum(axis=0)
+    point = effect(totals[None, :])[0]
+    draw = np.random.default_rng(812).integers(0, g, size=(10000, g))
+    sims = blocks[draw].sum(axis=1)
+    ci = np.quantile(effect(sims[sims[:, 4] > 0]), [0.025, 0.975], axis=0)
     for j, k in enumerate(cols):
-        empty[k], empty[k + "_lo"], empty[k + "_hi"] = (
-            effect(blocks.sum(axis=0, keepdims=True))[0, j],
-            ci[0, j],
-            ci[1, j],
+        output[k], output[k + "_lo"], output[k + "_hi"] = point[j], ci[0, j], ci[1, j]
+
+    def score(i):
+        return (
+            (blocks[:, i + 1] - blocks[:, i] * totals[i + 1] / totals[i])
+            / totals[i]
+            / CENT
         )
-    return empty
+
+    u = score(0) - score(4)
+    se = np.sqrt(g / (g - 1) * np.dot(u, u))
+    distance = student.ppf(0.975, g - 1) * se
+    series = set(x.get("series", "") for x in rows)
+    flips = 0
+    for omit in sorted(series):
+        other = [x for x in rows if x.get("series", "") != omit]
+        flips += int(
+            sum(x["gap"] for x in other) * sum(x["gap"] for x in other if x["matched"])
+            < 0
+        )
+    missed = Counter(x.get("series", "") for x in rows if not x["matched"])
+    output.update(
+        se_pp=se,
+        cr1_lo=point[0] - distance,
+        cr1_hi=point[0] + distance,
+        cr1_p=2 * student.sf(abs(point[0] / se), g - 1) if se > 0 else None,
+        omit_date_sign_changes=int(np.sum((totals[1] - blocks[:, 1]) * totals[1] < 0)),
+        sports=len(series),
+        omit_series_reversals=flips,
+        omitted_nba=missed["KXNBAGAME"],
+        omitted_nhl=missed["KXNHLGAME"],
+        omitted_ncaam=missed["KXNCAAMBGAME"],
+        omitted_ncaaw=missed["KXNCAAWBGAME"],
+    )
+    return output
 
 
 def clock_check(pairs, out):
@@ -109,6 +161,7 @@ def clock_check(pairs, out):
                     tzinfo=ZoneInfo("America/New_York")
                 )
                 count["has_code"] += 1
+                count["at_or_after_code"] += int(r["decision"] >= int(tag.timestamp()))
                 if int(tag.timestamp()) == clock:
                     agreed.append(r)
         same = len(agreed)
@@ -120,6 +173,7 @@ def clock_check(pairs, out):
                 updated_after=count["updated_after"],
                 ticker_has_clock=count["has_code"],
                 match_clock=same,
+                at_or_after_code=count["at_or_after_code"],
                 matched_f_roi=100
                 * sum(r["f_net"] for r in agreed)
                 / sum(r["f_ask"] + r["f_fee"] for r in agreed)
@@ -329,6 +383,30 @@ def run(rows, arc, out, quote_root):
     pairs = {(r["ticker"], r["timing"]): r for r in rows if r["family"] == "Sports"}
     results = matched_depth(pairs) + matched_depth(pairs, False)
     clock_check(pairs, out)
+    index = Counter()
+    for r in rows:
+        if r["timing"] != "ny13":
+            continue
+        bars = {
+            bar["end_period_ts"]: bar
+            for bar in load(RAW / r["series"] / "quotes" / (r["ticker"] + ".json.gz"))[
+                "bars"
+            ]
+        }
+
+        def volume(t):
+            value = bars[t].get("volume_fp", bars[t].get("volume"))
+            if value is None:
+                raise ValueError("missing index volume")
+            return float(value)
+
+        index.update(
+            pairs=1,
+            decision_zero=int(volume(r["decision"]) == 0),
+            entry_zero=int(volume(r["entry"]) == 0),
+            both_zero=int(volume(r["entry"]) == volume(r["decision"]) == 0),
+        )
+    write_csv(out / "index_volume.csv", [dict(index)])
     write_csv(out / "depth_selection.csv", results)
     write_csv(out / "same_time.csv", at_signal(arc, rows))
     funnel, c, extra = new_records(quote_root, pairs)

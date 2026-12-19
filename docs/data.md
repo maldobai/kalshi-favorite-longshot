@@ -1,8 +1,8 @@
 # Data dictionary and provenance
 
-## Study universe
+## Original return screen
 
-The snapshot was assembled on December 19, 2026 UTC. For sports and weather, include eligible dates from July 1, 2025 through December 17, 2026. For crypto and equity-index contracts, start on October 22, 2026. The start of each actual series can be later. See [series.csv](../tables/series.csv). Do not extrapolate to categories absent from this study.
+The primary return snapshot was assembled on December 19, 2026 UTC. For sports and weather, include eligible dates from July 1, 2025 through December 17, 2026. For crypto and equity-index contracts, start on October 22, 2026. The start of each actual series can be later. See [series.csv](../tables/series.csv). Do not extrapolate to categories absent from this study.
 
 | Family | Decision | Unit | Selection |
 |---|---|---|---|
@@ -62,7 +62,7 @@ The [sports depth archive](https://github.com/michael3vili/Kalshi-Sports-Market-
 
 Source identifiers are deduplicated across market tiers. Duplicate settlements must agree. Every paired observation satisfies the exact complementary-profit identity. An independent Decimal calculation recomputes fees on every row. An independent second pass checks original entry and decision quotes, official label, contract identity and times on all 147,344 paired rows. The weather brackets and index ranges are checked for a total payout of one dollar. Threshold payouts must be monotone with the strike. Two partial Miami payouts are excluded.
 
-The data do not record a hypothetical trader's acknowledgments, queue position or fills. Reconstructed start times may incorporate updates. Missing quotes can be related to liquidity. The sports depth, selected NBA and Bitcoin checks do not enlarge the main sample. Consult the [data rights note](../RIGHTS.md) before using or sharing market data.
+The data do not record a hypothetical trader's acknowledgments, queue position or fills. Reconstructed start times may incorporate updates. Missing quotes can be related to liquidity. The independent depth probes, selected NBA and Bitcoin checks do not add observations to the paired return sample. Consult the [data rights note](../RIGHTS.md) before using or sharing market data.
 
 ## Revision inputs and coverage
 
@@ -73,9 +73,9 @@ The main collector used a one-minute interval with no synthetic opening bar. For
 | STUDY_QUOTES | One file per available supplementary series and ticker, in the form {series}/{ticker}.json.gz. The data object holds ticker and candlesticks in the same price format. In this vintage, the second snapshot supplies NBA, MLB and NFL records. |
 | STUDY_NFL | The directory kac_l2/{YYYY-MM-DD}/{ticker}.parquet contains [KacData daily files](https://kacdata.com/docs/schemas/l2). Fields include market_ticker, timestamp, local_timestamp in microseconds, event_type, yes_prices, yes_sizes, no_prices, no_sizes, delta_price, delta_size and delta_side. Ladder prices, sizes and deltas have four decimal places. |
 | STUDY_NFL | Directories tape and tape15 contain {ticker}.json.gz with start, ticker, endpoint and trades. The original intervals start 60 seconds after the 60- and 15-minute decisions respectively. Both cover 300 seconds. |
-| STUDY_NFL | quotes_oct25.parquet is the October 25, 2026 [Kalshi Eye NFL best-bid-and-ask sample](https://kalshieye.com/data/kalshi/kxnflgame/). Columns are ticker, UTC ts_recv in nanoseconds, yes_bid, yes_ask, yes_bid_size and yes_ask_size. The replay verifies the sample digest, preserves receive order at ties and excludes later quotes. |
+| STUDY_NFL | quotes_oct25.parquet is the October 25, 2026 [Kalshi Eye NFL best-bid-and-ask sample](https://kalshieye.com/data/kalshi/kxnflgame/). Columns are ticker, UTC ts_recv in nanoseconds, yes_bid, yes_ask, yes_bid_size and yes_ask_size. The replay preserves receive order at ties and excludes later quotes. The strict comparison checks the archive digest. |
 
-Market, event and fee pages were taken from stored exchange responses. Market tiers are deduplicated by ticker, the original candle route follows the saved settlement cutoff, and the one-minute sports tape route follows the stored trade cutoff. The historical sports collector requested 1,000 non-block trades per page and followed its cursor to exhaustion. Some older historical files lack a route tag. No source supplies an independent certificate of completeness. Explicit unfinished pagination, a missing required file or a duplicate trade ID fails the tape checks. The second quote cache is a pre-existing supplementary collection, never an independent random sample.
+Market, event and fee pages were taken from stored exchange responses. Market tiers are deduplicated by ticker, the original candle route follows the saved settlement cutoff, and the one-minute sports tape route follows the stored trade cutoff. The historical sports collector requested 1,000 non-block trades per page and followed its cursor to exhaustion. Some older historical files lack a route tag. No source supplies an independent certificate of completeness. Explicit unfinished pagination, a missing required file or a duplicate trade ID fails the tape checks. The second quote cache is a pre-existing supplementary collection with nonrandom coverage.
 
 The [source receipts](../tables/inputs.json) give the number of consumed files and one SHA-256 fingerprint for each class. Hash the uncompressed JSON bytes for gzip files and the original file bytes for other inputs. Sort the lowercase hexadecimal digests, concatenate without separators and hash the ASCII result, retaining repeated digests for distinct paths. Even a one-file class uses this second hash. The private work folder holds the path-level manifest. These checksums establish byte identity with a saved vintage. They do not guarantee future access from an API, original completeness, or authorization to redistribute the source.
 
@@ -93,6 +93,31 @@ The [source receipts](../tables/inputs.json) give the number of consumed files a
 | depth_selection.csv | Matched and omitted samples at each clock. The second gate requires a valid book one second after decision. The none gate drops this restriction. Effect columns compare all to matched using 10,000 common date resamples with seed 812. |
 | frontier.csv | Minimum and maximum cash when a specified number of same-price orders execute, conditional on crediting every strict crossing |
 | nfl_audit.json, nfl_depth.csv | Day-file checks, recorder comparison and sized ask results by transit delay |
-| nfl_queue.csv, queue_bounds.csv | Priority scenarios, active-window alignment, conditional execution capacities and cash ranges |
+| nfl_queue.csv, queue_bounds.csv | Earlier NFL trade-credit scenarios and the new full path calculations, respectively |
 
 The software checks one fixed vintage. A research extension should version its own universe, access terms, sample frame and source receipts. In particular, saved exchange schedules cannot recreate contemporaneous announcements.
+
+## Queue study inputs
+
+The full replay reads a first and a second listing for each NFL fixture. The stored five-minute tapes have the same layout for both listings. Only the ticker-days needed for the study windows enter the inventory. Multiple files can be necessary when the lead times straddle UTC midnight. The first listing contributes 191 files and 76,625,744 messages. The second contributes 191 and 76,855,723. The same 168 games underlie each count.
+
+Under STUDY_BTC_BOOKS provide these archived Kalshi Eye files. The filenames reflect the saved layout. No data downloader is present.
+
+| Path | Columns or purpose |
+|---|---|
+| btc_discovery/terminal_queue/raw/oct25-l2.parquet | ticker, series, ts_recv, ts_venue, seq, is_snapshot, side, price, size. Snapshot rows set the ladder. Non-snapshot size changes are signed. |
+| btc_discovery/sweep_bids/raw/oct25-trades.parquet | ticker, trade_id, ts_recv, ts_venue, yes_price, size, taker_side. No explicit block indicator is available in this file. |
+| btc_settlement/data/incidents.parquet | UTC hour_start for the recorder outage. The four sessions opening in that hour are removed before matching. |
+
+The [vendor's Bitcoin page](https://kalshieye.com/data/kalshi/kxbtc15m/) describes these feed types. The session roster uses the stored market catalogue and fixed UTC quarter-hours on October 25, 2026. The original 201-window rotating Bitcoin supplement excludes this day.
+
+STUDY_LOBSTER contains the five intact sample ZIP files described in [replication.md](replication.md). The [message definitions](https://php.lobsterdata.com/info/DataStructure.php) distinguish submissions, partial cancellations, deletions, visible executions, hidden executions and trading interruptions. Message and ten-level book rows must have equal counts. Anonymous order references are used locally for stopping times, outcome verification and checks for re-use. No order IDs or raw rows are included.
+
+## Reading the queue evidence
+
+- [queue_bounds.csv](../tables/queue_bounds.csv) has 140 cells. Lead is minutes before the archived start for football and minutes after open for Bitcoin. Lag is milliseconds and seconds is the active lifetime. A cell counts signals separately from touches and conditional credits. The linked and unresolved groups, known rejections and skips partition the signals. A flag for any empty level can overlap another failure category. The quantity columns ending in units here are contracts. The mechanical comparison gives unknown windows the full upper endpoint. Gap per 100 is the optimistic units minus the upper endpoint, divided by attempts and multiplied by 100. The date-bootstrap diagnostics are omitted with fewer than ten dates.
+- [feed_alignment.csv](../tables/feed_alignment.csv) freezes the original microsecond tape interval and checks exact trade multiplicities by exchange millisecond in each reduction window. Changes in displayed size are distinct from unmatched prints. [queue_months.csv](../tables/queue_months.csv) partitions the 250 ms, 60-second football experiment by month.
+- [priority_weeks.csv](../tables/priority_weeks.csv) gives 12 nonoverlapping Monday weeks of the reference NFL comparison. Here integer volume_units, lo_units and hi_units are in ten-thousandths of a contract. [priority_audit.json](../tables/priority_audit.json) contains the paired resampling interval and replay statistics for the other listing. [horizon_intersection.csv](../tables/horizon_intersection.csv) uses the same integer scale for its original and joint endpoints.
+- [bitcoin_audit.json](../tables/bitcoin_audit.json) records calendar counts and the independent minute-quote comparison. [tagged.csv](../tables/tagged.csv) contains sampled orders, exposure ending reasons, trade-only and at-price classifications, order labels, ambiguity and violations by symbol. The All row sums the five samples. [tagged_horizons.csv](../tables/tagged_horizons.csv) truncates those same histories at 1, 5, 15 and 60 seconds without reinstating orders that left observation. Counts at 60 seconds must match the primary benchmark.
+- [band_sensitivity.csv](../tables/band_sensitivity.csv) recomputes ten calibration tests for ten calendar choices. Shift is added to the baseline Monday day index before integer division by block width. [rare.json](../tables/rare.json) uses 500,000 independent Bernoulli samples at the observed midpoints with a stable date sort. Differences in ordering within dates can change simulated draws. [influence.csv](../tables/influence.csv) covers fee precision and selected-subgroup influence. [index_volume.csv](../tables/index_volume.csv) checks zero-volume observations without imputing missing fields.
+- [protocol_power.csv](../tables/protocol_power.csv) contains only synthetic data. Seed 19419 generates 40,000 replicates per entry count, dependence model and expected gain. The mixture fractions and funding gates are set by the versioned protocol.

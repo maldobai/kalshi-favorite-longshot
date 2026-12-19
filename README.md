@@ -1,35 +1,44 @@
-# Favorites, Underdogs, and Trading Costs
+# Queue Priority and the Measurement of Passive Execution
 
-**Mohammed Aldobai** · Working paper · December 19, 2026
+*Evidence from Kalshi and a Nasdaq Order-Level Benchmark*
 
-[Manuscript](paper/favorites-and-underdogs.pdf) · [Results by series](tables/series.csv) · [Limit orders](docs/execution.md) · [Replication](docs/replication.md) · [Data and permissions](RIGHTS.md)
+Mohammed Aldobai · Private working paper · December 2026 · Version 3.0
 
-What does an underdog's win frequency tell a buyer who has to pay the ask? I compare one-contract purchases on both sides of the same 64,993 binary contracts. Each direction is a separate simulated portfolio. Returns divide net cash by cumulative purchase cost including modeled fees.
+[Paper](paper/favorites-and-underdogs.pdf) · [Replication guide](docs/replication.md) · [Execution assumptions](docs/execution.md) · [Data](docs/data.md) · [Rights](RIGHTS.md)
 
-| Decision | Pairs | Favorite | Underdog | Underdog at the same ask without fees |
+How much volume can reach a buyer joining the back of a displayed queue? A trade at a price reveals that someone accepted it. The quantity already ahead and the order of cancellations determine how much of the trade can reach a new bid.
+
+## Main results
+
+In 168 NFL games, the reference underdog bid encounters trades at its price in 148 cases. Crediting up to one contract of volume per bid gives 146.12 units. The ordered allocation allows zero to two across all 168 attempts, conditional on displayed priority, complete matching and unchanged execution flow. The minimum discrepancy is 85.79 units per 100 signals. A paired weekly bootstrap gives a 95% interval of 81.12 to 90.53.
+
+| One minute at the bid | Attempts | At-price credit | Unresolved | Ordered range |
 |---|---:|---:|---:|---:|
-| Sports, 30 minutes before archived start | 22,111 | −4.48% | −4.57% | +0.27% |
-| Crypto, minute 5 of 15 | 26,946 | −3.13% | −4.02% | +0.07% |
-| Temperature, 10 a.m. local | 11,980 | −2.33% | −14.37% | −9.24% |
-| Equity indices, 1 p.m. Eastern | 3,956 | −3.23% | −14.41% | −10.25% |
+| NFL, reference underdog | 168 | 146.12 | 0 | 0–2 |
+| NFL, other listing's underdog | 168 | 142.00 | 1 | 1–2 |
+| Bitcoin, underdog | 92 | 85.00 | 80 | 1–83 |
 
-## Findings
+Each row uses 250 ms transit. The NFL listings reference the same games. Bitcoin is a separate one-day check. If an observed level empties, an incoming order might have had unexecuted residual demand. The main analysis allows the entire unit in such windows. The [horizon sensitivity](tables/horizon_intersection.csv) additionally imposes cumulative execution across order lifetimes. No private Kalshi fill labels are observed.
 
-- **Portfolio ranking depends on the denominator.** Sports underdogs won 32.96% of the time. They needed 32.18% to match favorite profit per unit, 32.98% to match return on spend, and 34.54% to break even. They lost 1.56 cents less per contract. The paired 95% interval for their return difference spans −2.57 to +2.38 percentage points. [Thresholds](tables/thresholds.csv) · [Paired estimates](tables/paired.csv)
-- **Quote matching misses selection.** All 198 overlapping games in a depth check matched both prices at both clocks. Adding 27 omitted games moved the underdog win rate less midpoint from +1.17 to −0.72 percentage points. This finding concerns 21 dates. [Coverage audit](tables/depth_selection.csv) · [Missing-entry bounds](tables/coverage_bounds.csv)
-- **A trade at a bid reveals little about a new order.** In 168 football games, opposing trades reached 148 underdog bids in the 15-minute experiment. With aligned clocks and displayed priority, at most two could receive quantity. Results vary with assumed clock alignment. [Queue scenarios](tables/nfl_queue.csv) · [Bounds](tables/queue_bounds.csv)
-- **No rule passed the historical search.** Near-even NBA underdogs returned +14.38% across 237 games. The last 81 returned +21.70%, with a one-sided p-value of 0.0113 and Holm-adjusted p-value of 1.00 across 1,970 tests. The [future protocol](protocol/README.md) has no results. [Selection](tables/selection.csv) · [Search](tables/search.csv)
+[Queue results](tables/queue_bounds.csv) · [Clock alignment](tables/feed_alignment.csv) · [Weekly evidence](tables/priority_weeks.csv)
 
-## Reproduction
+In a separate Nasdaq test, 13,267 of 71,815 tagged orders receive a visible first-share execution. Using message order reduces ambiguous classifications from 11,680 to 7,204 while increasing exceptions from 17 to 28. The test covers five stocks on one date, with censoring at own cancellations. [Order-level benchmark](tables/tagged.csv)
 
-The fast check uses the Python standard library. The full verification and paper build use the [pinned environment](requirements.txt) with Python 3.12 and Tectonic. Run from the repository root.
+## Run the checks
+
+From the repository root, the first command uses only the Python standard library. The remaining commands use the [reference environment](requirements.txt) and Tectonic for the paper.
 
 ```sh
 python3 -m study.check
+make demo
 make verify
 make paper
 ```
 
-The [guide](docs/replication.md) distinguishes aggregate verification from a complete offline replay of authorized files. [Input definitions](docs/data.md) describe the December vintage. The repository contains no source-market files, private ledgers, credentials, collection client, or order-routing code.
+The [Nasdaq check](docs/replication.md#reproduce-the-nasdaq-benchmark-alone) can be rerun with five public sample ZIPs without Kalshi data. The complete historical replay requires separately authorized inputs. It compares the economic records and archive identity in distinct steps.
 
-This private draft is for author review. Permission for research use and public disclosure is pending. The work has not been peer reviewed.
+## Scope
+
+The [original favorite–underdog screen](tables/series.csv) remains in the appendices. All eight pooled after-fee portfolios lost. The [237-game NBA estimate](tables/selection.csv) and its 81-game late test are exploratory. No rule survived correction across 1,970 comparisons. The [NBA-v2 amendment](protocol/amendment.md) supersedes the original plan before its observation window. There are no prospective results.
+
+The manuscript and its companion code are private review materials. Public-disclosure and data permissions are pending. The repository omits raw histories, per-order ledgers, credentials and data collectors. It places no orders.

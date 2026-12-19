@@ -17,6 +17,7 @@ def fixture(index=0):
     def book(delta):
         return dict(
             ticker=name + "-A",
+            source="synthetic",
             bid=4600,
             ask=4800,
             ask_size=100,
@@ -28,6 +29,8 @@ def fixture(index=0):
 
     return dict(
         fixture=str(index),
+        event=name,
+        schedule_source="synthetic",
         start=ts(0),
         published=ts(-3000),
         first_observed=ts(-2200),
@@ -35,6 +38,8 @@ def fixture(index=0):
         decision=book(-1800),
         entry=book(-1740),
         fee_known=ts(-2100),
+        fee_effective=ts(-5000),
+        fee_verified=True,
         fee_source="test",
         bps=700,
         quantum=1,
@@ -89,6 +94,7 @@ class Locked(unittest.TestCase):
         labels = {
             k: dict(
                 ticker=min(r["tickers"]),
+                event=r["event"],
                 final=True,
                 source="synthetic",
                 final_at=rule["end_exclusive_utc"],
@@ -100,7 +106,7 @@ class Locked(unittest.TestCase):
         labels["0"]["yes_units"] = 5000
         labels["2"].pop("yes_units")
         labels["2"]["refund_units"] = 4800
-        result = evaluate(rs, labels, rule, end)
+        result = evaluate(rs, labels, rule, end, attested=True)
         self.assertEqual(result["triggers"], 245)
         self.assertEqual(result["weeks"], 35)
         self.assertEqual(
@@ -110,7 +116,145 @@ class Locked(unittest.TestCase):
         self.assertEqual(result["status"], "passes")
         for i in range(15):
             rs[str(i)].update(decision=None, entry=None, exception="halt")
-        self.assertEqual(evaluate(rs, labels, rule, end)["status"], "inconclusive")
+        self.assertEqual(
+            evaluate(rs, labels, rule, end, attested=True)["status"], "inconclusive"
+        )
         labels["10"]["final"] = False
         with self.assertRaises(ValueError):
-            evaluate(rs, labels, rule, end)
+            evaluate(rs, labels, rule, end, attested=True)
+
+
+class Amendment(unittest.TestCase):
+    def data(self, n):
+        rule = plan()
+        end = time(rule["end_exclusive_utc"])
+        roster = keyed([fixture(k) for k in range(n)])
+        labels = {
+            key: dict(
+                source="synthetic",
+                fixture=key,
+                ticker=min(r["tickers"]),
+                event=r["event"],
+                final=True,
+                final_at=rule["end_exclusive_utc"],
+                yes_units=10000,
+            )
+            for key, r in roster.items()
+        }
+        return rule, end, roster, labels
+
+    def test_three_wins_do_not_qualify(self):
+        from itertools import product
+
+        rule, end, rs, labels = self.data(210)
+        for key, r in rs.items():
+            if int(key) not in (0, 7, 14):
+                r["entry"]["ask_size"] = 50
+        for path in product((0, 1), repeat=3):
+            for idx, won in zip(("0", "7", "14"), path):
+                labels[idx]["yes_units"] = 10000 * won
+            x = evaluate(rs, labels, rule, end, attested=True)
+            self.assertEqual(
+                (x["triggers"], x["weeks"], x["entered"], x["entered_weeks"]),
+                (210, 30, 3, 3),
+            )
+            self.assertEqual(x["status"], "inconclusive")
+            self.assertNotIn("p_one_sided", x)
+
+    def test_cross_event_and_duplicate_pair(self):
+        rule, end, rs, labels = self.data(210)
+        r = rs["1"]
+        r["tickers"][0] = "KXNBAGAME-UNRELATED-B"
+        with self.assertRaises(ValueError):
+            decide(r, rule)
+        r["tickers"] = rs["0"]["tickers"]
+        r["event"] = rs["0"]["event"]
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            evaluate(rs, labels, rule, end, attested=True)
+
+    def test_attestation_stale_and_zero_depth(self):
+        rule, end, rs, labels = self.data(210)
+        self.assertEqual(evaluate(rs, labels, rule, end)["status"], "inconclusive")
+        r = rs["0"]
+        r["decision"]["bid_size"] = 0
+        with self.assertRaises(ValueError):
+            decide(r, rule)
+        r["decision"]["bid_size"] = 1
+        r["decision"]["received"] = r["published"]
+        with self.assertRaises(ValueError):
+            decide(r, rule)
+
+    def test_independent_roster(self):
+        import hashlib
+        import json
+        from study.prospective import DIGEST, reconcile
+
+        rule, end, rs, labels = self.data(2)
+        raw = json.dumps(list(rs.values())).encode()
+        inv = dict(
+            sha256=hashlib.sha256(raw).hexdigest(),
+            protocol_sha256=DIGEST,
+            source="independent",
+            sealed_at=rule["end_exclusive_utc"],
+            fixtures=list(rs.values()),
+            coverage_from_start=True,
+            permitted_use=True,
+            chronology_verified=True,
+            no_interim_analysis=True,
+            outcome_free_roster=True,
+            weekly_independence_supported=True,
+        )
+        self.assertTrue(reconcile(raw, inv, rule, end)[1])
+        inv["coverage_from_start"] = False
+        self.assertFalse(reconcile(raw, inv, rule, end)[1])
+        inv["fixtures"][1]["event"] = "KXNBAGAME-OTHER"
+        with self.assertRaises(ValueError):
+            reconcile(raw, inv, rule, end)
+
+    def test_exposure_concentration(self):
+        rule, end, rs, labels = self.data(245)
+        # Move 90 entries into week one while retaining at least 30 active weeks.
+        first = rs["0"]
+        for key in list(rs)[:90]:
+            r = rs[key]
+            r.update(
+                {
+                    field: first[field]
+                    for field in (
+                        "start",
+                        "first_observed",
+                        "published",
+                        "fee_known",
+                        "fee_effective",
+                    )
+                }
+            )
+            for point in ("decision", "entry"):
+                r[point].update(
+                    received=first[point]["received"], asof=first[point]["asof"]
+                )
+        # Fill the tail with weekly observations to reach over 30 occupied weeks.
+        for i in range(245, 345):
+            r = fixture(i)
+            rs[str(i)] = r
+            labels[str(i)] = dict(
+                labels["0"], ticker=min(r["tickers"]), event=r["event"], fixture=str(i)
+            )
+        result = evaluate(rs, labels, rule, end, attested=True)
+        self.assertGreaterEqual(result["entered_weeks"], 30)
+        self.assertGreater(result["max_entry_share"], 0.1)
+        self.assertEqual(result["status"], "inconclusive")
+
+    def test_conditional_e_value_unequal_null_means(self):
+        from study.prospective import evidence
+        from fractions import Fraction
+        from itertools import product
+        from math import prod
+
+        # Expected total is zero with deliberately heterogeneous block means.
+        for probs in [(2, 2, 2, 2), (1, 3, 1, 3), (0, 0, 4, 4)]:
+            expected = Fraction(0)
+            for path in product((0, 1), repeat=4):
+                prob = prod(Fraction(p if x else 4 - p, 4) for p, x in zip(probs, path))
+                expected += prob * evidence([2 * x - 1 for x in path], [1] * 4, plan())
+            self.assertLessEqual(expected, 1)

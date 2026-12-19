@@ -1,4 +1,8 @@
 {
+  "bitcoin_level2_and_tape": {
+    "files": 3,
+    "sha256": "2a8a86c65be6c48cd1a3e18c0d9127d8e90d9590fa4c7673507230358c0c3a45"
+  },
   "bitcoin_trades": {
     "files": 201,
     "sha256": "31626f0b3f0d7833daa4ae2bc2697502eab0ec501233a1df89bd14b21370f9ba"
@@ -10,6 +14,10 @@
   "design": {
     "files": 1,
     "sha256": "c503159ec65b06d4aba9b73554324497c9a9895662ff31509da1c0bba2032db8"
+  },
+  "nasdaq_validation": {
+    "files": 5,
+    "sha256": "d46fcb9319c642c0c78a402efcbb4d2b3d6b8cad0a9369494f11503bd9f3b702"
   },
   "nba_dual_quotes": {
     "files": 3816,
@@ -23,13 +31,17 @@
     "files": 191,
     "sha256": "c902c27fc0460339f2306e455a4e467ebe9686b906aa391139adde581b5d20dc"
   },
+  "nfl_mirror_depth": {
+    "files": 191,
+    "sha256": "2609a8634093a8f9f0c6ed8cf7aedee14d958a239454a9aa6b295c82853a10c6"
+  },
   "nfl_top_validation": {
     "files": 1,
     "sha256": "848384b31014d626fb9ec8e149e4692712eb73ff7f6e2431c98f83b81491c675"
   },
   "nfl_trades": {
-    "files": 336,
-    "sha256": "b734d81ebdfbb854fdc6111f2134ea516f923d39ce033781bc6f5e9063643310"
+    "files": 672,
+    "sha256": "cdb4e437d94185db0afa0335823b5f3d5519318d5967e517363a9e7a336f3828"
   },
   "primary_quotes": {
     "files": 105779,

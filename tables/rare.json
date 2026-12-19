@@ -1,0 +1,11 @@
+{
+  "simulations": 500000,
+  "seed": 86420,
+  "alpha": 0.005,
+  "successes": 16,
+  "predicted": 28.12,
+  "lowest_price_n": 930,
+  "exact_lower": 0.008669234822845456,
+  "model_rejection": 0.011482,
+  "mc_abs_p": 0.00560998878002244
+}

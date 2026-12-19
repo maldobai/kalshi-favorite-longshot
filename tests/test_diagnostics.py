@@ -97,8 +97,10 @@ class Microstructure(unittest.TestCase):
                     )
 
     def test_no_double_counting(self):
-        self.assertEqual(capacity(50000, 10000, 0, 50000), (0, True))
-        self.assertEqual(capacity(50000, 10000, 0, 54700), (4700, True))
+        self.assertEqual(capacity(50000, 10000, 0, 50000, persistent=True), (0, True))
+        self.assertEqual(
+            capacity(50000, 10000, 0, 54700, persistent=True), (4700, True)
+        )
         self.assertEqual(capacity(50000, 10000, 0, 7100), (10000, False))
         self.assertEqual(cash_range(5000, 10000, 10000, 175), (0, 4956))
         self.assertEqual(cash_range(5000, 0, 10000, 175), (-5044, 0))

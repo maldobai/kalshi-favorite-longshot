@@ -1,12 +1,10 @@
 """Check replayed prices and sizes against a second recorder on the single overlap day."""
 
-import hashlib
 from pathlib import Path
 
 from .level2 import top
 from .provenance import observe
 
-SHA256 = "9a06dec94e0138d02f24734357b39987dc39b3cc0c144ba1796ad6a5e79b4deb"
 DAY = "2026-10-25"
 
 
@@ -18,8 +16,7 @@ def load_quotes(nfl, cache):
 
     file = Path(nfl) / "quotes_oct25.parquet"
     payload = file.read_bytes()
-    if hashlib.sha256(payload).hexdigest() != SHA256:
-        raise ValueError("unmatched top-of-book source")
+    # Exact source identity is checked independently of economic output.
     observe(file, payload)
     data = pq.ParquetFile(pa.BufferReader(payload)).read()
     result = {}

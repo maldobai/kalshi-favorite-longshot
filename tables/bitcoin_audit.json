@@ -1,0 +1,23 @@
+{
+  "archived_trades_in_buffer": 826991,
+  "files": {
+    "book": {
+      "rows": 40686953
+    },
+    "incidents": {
+      "rows": 1
+    },
+    "trades": {
+      "rows": 3425731
+    }
+  },
+  "incident": 4,
+  "intended": 96,
+  "minute_comparison": {
+    "both_prices_exact": 90,
+    "paired": 92,
+    "same_direction": 92
+  },
+  "receipt_backsteps": 0,
+  "seeded": 92
+}

@@ -180,8 +180,24 @@ def replay_file(file, ticker, date, deadlines):
     )
 
 
-def plan(root):
+def plan(root, mirror=False):
     ms = roster("KXNFLGAME")[0]
+    if mirror:
+        from .schedule import records
+        from .replay import ticks
+
+        markets = records("KXNFLGAME")[0]
+        for m in ms:
+            (x,) = [x for x in markets[m["event"]] if x["ticker"] == m["other"]]
+            m.update(
+                ticker=x["ticker"],
+                other=m["ticker"],
+                opened=stamp(x["open_time"]),
+                closed=stamp(x["close_time"]),
+                settle=stamp(x["settlement_ts"]),
+                waiver=x.get("fee_waiver_expiration_time"),
+                yes_units=ticks(x["settlement_value_dollars"]),
+            )
     available = {p.stem for p in (root / "kac_l2").glob("*/*.parquet")}
     targets = defaultdict(set)
     retained = []
@@ -198,9 +214,9 @@ def plan(root):
     return retained, targets
 
 
-def build(root, dest):
+def build(root, dest, mirror=False):
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
-    meta, tasks = plan(root)
+    meta, tasks = plan(root, mirror)
     rows = []
     print("NFL depth books", len(meta), len(tasks), flush=True)
     for (ticker, date), times in sorted(tasks.items()):
@@ -242,10 +258,12 @@ if __name__ == "__main__":
 
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("--out", type=Path, required=True)
-    dest = a.parse_args().out.resolve()
+    a.add_argument("--mirror", action="store_true")
+    args = a.parse_args()
+    dest = args.out.resolve()
     if dest.is_relative_to(Path(__file__).resolve().parents[1]) or dest.is_relative_to(
         Path(os.environ["STUDY_NFL"]).resolve()
     ):
         a.error("choose a private work directory outside the repository")
     os.umask(0o077)
-    build(Path(os.environ["STUDY_NFL"]), dest)
+    build(Path(os.environ["STUDY_NFL"]), dest, args.mirror)

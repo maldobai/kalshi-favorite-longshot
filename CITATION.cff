@@ -1,22 +1,23 @@
 cff-version: 1.2.0
 message: "Please cite the working paper when referring to this analysis."
-title: "Favorites, Underdogs, and Trading Costs"
+title: "Queue Priority and the Measurement of Passive Execution"
 type: software
-version: "2.0"
+version: "3.0"
 authors:
   - family-names: Aldobai
     given-names: Mohammed
 keywords:
-  - prediction markets
-  - favorite-longshot bias
+  - market microstructure
+  - queue priority
   - limit orders
-  - transaction costs
+  - prediction markets
+  - partial identification
 preferred-citation:
   type: report
-  title: "Favorites, Underdogs, and Trading Costs: Quote Selection and Limit Orders on Kalshi"
+  title: "Queue Priority and the Measurement of Passive Execution: Evidence from Kalshi and a Nasdaq Order-Level Benchmark"
   authors:
     - family-names: Aldobai
       given-names: Mohammed
   year: 2026
-  version: "2.0"
-  notes: "Independent working paper. Not peer reviewed."
+  version: "3.0"
+  notes: "Working paper for private review. Not peer reviewed."

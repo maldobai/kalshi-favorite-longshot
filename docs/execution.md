@@ -1,8 +1,46 @@
-# What does a limit order save?
+# Measuring queue priority
+
+The paper studies an additional bid for one contract behind displayed size at an existing price. The marker does not change the observed book. All evidence concerns a fixed recorded path. It cannot prove an order was admitted, would receive a particular priority, or would leave future orders unchanged.
+
+## Signal and admission
+
+1. Select the side at the first clock using the received book. In football the two archival leads are 15 and 60 minutes before the final recorded game start. In the Bitcoin full-depth exercise the clock is minute five of the 15-minute contract.
+2. Sixty seconds later, choose the best bid on the original side using only messages received by then. A NO price is expressed in NO dollars. Do not relabel the side if prices change.
+3. For admission after 250 ms or one second, adjust the recorded depth to the exchange cutoff. Submitting remains a receipt-time decision. Post-only crossings receive zero. The price level can disappear during transit, in which case priority is unknown.
+4. Test 1, 5, 15, 30, 60, 120 and 240 seconds of activity, assuming equal outbound delay on submission and cancellation. The entry book includes the arrival millisecond. The active tape and reductions exclude both boundary milliseconds. Prices and quantities use integer ten-thousandths internally.
+5. A trade at the proposed price must be initiated against the resting side. Require a distinct negative change at the same price, side, quantity and exchange millisecond. Use each change at most once. Preserve physical file order. Repeated keys create a range over matching assignments. No private order ID joins these feeds.
+
+The previously reported continuous-time tape window is retained as a separate diagnostic in feed_alignment.csv. The coarse, earlier print scenarios in nfl_queue.csv use the original strict microsecond windows, and do not determine the ordered results. KacData timestamps are recorded on two clocks. The Kalshi Eye Bitcoin files store exchange milliseconds with small serialization noise. Reject offsets over one microsecond from the nearest millisecond. The Bitcoin trade file has no block flag. Missing coverage is never silently treated as an empty tape.
+
+## Two endpoints on one price path
+
+Q is initial size ahead. B is the displayed level after each message, R is gross reductions and A is matched trading. The following calculations assume complete displayed price–time priority, ordinary trade reductions, unaltered historical events and no additional executable residual. Additions join behind. Hidden and induced order flow are outside this model.
+
+- The touch convention credits up to one unit of observed trading at the price. Ignoring all cancellations ahead instead credits the excess over Q, capped at one unit.
+- The coarse upper endpoint is min(1, A, max(0, R − Q)). It pertains only to reallocating recorded executions. If all prior reductions are allowed to act before the first print it can give too much credit.
+- For the ordered upper endpoint, let cancellations remove priority ahead first. A trade is credited only for the portion of its decrement beyond the initial queue after preceding reductions. Assign indistinguishable executions to the latest feasible matching decrements.
+- For the lower endpoint, allow cancellations behind first. Remaining quantity ahead cannot exceed the current level. A trade consumes quantity ahead before any residual receives credit. Assign identical execution labels as early as possible.
+- If the price empties, an unobserved sell remainder could have filled a new bid. For example, a two-unit immediate-or-cancel sell consumes a one-unit book and the rest disappears. A second bid could then receive the other unit even though A = R = Q = 1. The main interval is [0,1] in such cases, as it is for through-trades, tracking resets, invalid paths, missing initial levels and unmatched prints. An order known to be rejected stays at [0,0].
+
+The main table evaluates each lifetime separately. A retrospective sensitivity imposes a common fill path across lifetimes. For each attempt it takes the running maximum of earlier lower endpoints and the reverse running minimum of later upper endpoints. A contradiction stops the comparison. It never assigns an outcome to a missing market.
+
+## Economic and statistical calculations
+
+At each admissible hundredth quantity, round the combined debit up and proceeds down at modeled balance precision. Take the minimum and maximum net cash under the price and settlement on that order. The football maker charge uses 175 basis points times p(1−p), and the Bitcoin sensitivity uses zero maker charge. The reported endpoints permit uncertainty about which orders receive quantity. They cannot establish realized profit.
+
+For the main discrepancy sum touch units less the upper endpoint, divide by all attempts, and multiply by 100. Compute paired 95% percentile intervals by resampling submission dates or Monday weeks with replacement, keeping both measures together, using seed 1771 and 10,000 draws. The two listings are comparisons on the same games. Never add signals across listings, clock variants, transit assumptions or lifetimes as though they were independent.
+
+## Checking against observed orders
+
+The [tagged benchmark](tagged-validation.md) uses the first share of an actual submission that joins an existing best price. The original queue is the prior displayed size. The submitted order is a new addition to the observed book. Compare its visible first execution with volume and removal paths until the earliest stopping condition. With an order label, a terminal visible execution can be counted at the moment of depletion. The calculations do not impute an unobserved residual after the queue disappears.
+
+A lower miss means a forced classification without an observed execution. An upper miss means a real execution outside the possible set. A separate follow-up truncates the original observations before 1, 5 and 15 seconds. Active order selection is unchanged. The loss comparison assigns cost one to a definite mistake and c to ambiguity. It uses no estimated cash loss for errors. The break-even fraction divides additional errors by ambiguities resolved. See [tagged.csv](../tables/tagged.csv) for the complete counts.
+
+## Earlier price and trade-tape comparisons
 
 A limit is a maximum purchase price. If it crosses the current ask, the executable portion takes liquidity. A post-only instruction prevents immediate execution. Whether a later resting fill pays a maker fee depends on the market. See [limit orders](https://help.kalshi.com/en/articles/13823811-limit-orders), the [fee formula](https://kalshi.com/docs/kalshi-fee-schedule.pdf), and [balance rounding](https://docs.kalshi.com/getting_started/fee_rounding).
 
-## Four separate questions
+### Four separate questions
 
 | Question | Test |
 |---|---|
@@ -15,7 +53,7 @@ The one-unit taker formula is 0.07 × M × p × (1 − p), where M is the multip
 
 The replay models total debit rounded upward to whole cents before July 7, 2026 and to $0.0001 thereafter. Historical precision and event overrides are model inputs. The MLB multiplier is halved during the documented discount period from August 7 to December 14, 2026, with final event overrides used after the listed start. The full 1x case is retained. At the December snapshot the NBA, NHL and men's college basketball series used maker fees. The women's college basketball and 15-minute Bitcoin series used ordinary quadratic taker fees with no modeled maker charge. Exact historical receipts are unavailable. The fee-free column isolates sensitivity.
 
-## How a resting bid earns execution credit
+### How a resting bid earns execution credit
 
 For a YES bid, only a NO-initiated purchase can count. For a NO bid, only a YES-initiated purchase can count. The comparison uses the price in the unit of the proposed side. Exclude blocks, unknown flags, prints smaller than one full contract and timestamps outside the specified half-open interval. A trade strictly below the bid supersedes a same-price touch. Multiple fractional prints are not pooled. An interval with zero trades is different from an unavailable tape.
 
@@ -31,32 +69,10 @@ Strict profit credits only the strict set, paying the posted bid and applicable 
 
 The one-cent stress on the taker baseline increases the price and recomputes the fee where the stressed price remains below $1. At the price cap it subtracts an extra cent from profit. The resting stress simply charges an extra cent for each strict crossing. The [full calculations](../tables/passive.csv) distinguish fee effects from changed selection and [paired uncertainty](../tables/intervals.csv).
 
-## Identification at a fixed number of fills
+### Identification at a fixed number of fills
 
 The [allocation table](../tables/frontier.csv) conditions on every strict crossing executing. For each number of credited touches, add either the least or the most profitable touches to strict cash. The grid rounds each decile to the nearest whole count, upward on a tie. The last field is the smallest count at which even the worst allocation remains profitable for that count and every larger count. A blank means there is no such threshold. The unrestricted subset columns in passive.csv separately allow arbitrary retention of strict orders, touches or both. All these calculations assign zero to the residual group.
 
 NBA same-side purchases are checked only in their own 155 matched windows. For an earliest timestamp with multiple prices the first-price comparison uses the highest cost. The alternative is in price_check.csv. The 82 remaining games have no qualifying same-side print. In the one-second sample, the recorded later asks at seconds 2 through 5 and 57 through 59 provide a sparse check for price movement with no qualifying trade. These snapshots cannot establish an execution.
 
 For Bitcoin, BTC_matched fixes the same 186 windows as BTC_proxy before applying the proxy rejection. The difference between the strict scenario and taking the ask uses every opportunity in that set. It therefore includes the payoff forgone on idle orders. The matched_take_pnl field compares only the subset credited with a crossing.
-
-## Football depth and priority
-
-The NFL sample is a separate reconstruction using every available first-team listing with daily depth in the eligible fixture catalogue. It retains the official cash value of a fractional settlement. Signal times are 60, 30 and 15 minutes before the archived milestone. The 30-minute decision is the common taker check. The other two clocks have matching five-minute trade intervals and support the queue exercise.
-
-Read storage order within each day and use the running maximum of local receipt timestamps. Apply a full replacement on a snapshot. Add signed changes in integer ten-thousandths to the indicated bid ladder. For a deadline include all rows received by then. A day-end snapshot must agree exactly with the last reconstructed state. The quote at the best NO bid supplies the YES ask and quantity, and conversely. The age column measures time since the most recent depth message, even if it did not change the best quote.
-
-For an ask purchase, test the entry book 60 seconds after decision and again with 250 ms, 1 s, 5 s and 30 s additional transit. Require at least one displayed unit. For a bid submission, use the best bid at the nominal entry and check admission after 250 ms or 1 s. With equal delays on submission and cancellation, the active interval lasts 60 seconds. Count opposing prints strictly inside it. Exact admission ties receive no credit. A reset invalidates priority tracking. Fractional volume is relevant in this exercise. For standalone scenario accounting, round a combined order debit up and settlement proceeds down to USD 0.0001.
-
-Let Q be quantity ahead at arrival, A opposite-initiated volume at the limit, R the cumulative displayed decreases there, and B the volume strictly below. All quantities are in selected-side units. The [scenarios](../tables/nfl_queue.csv) use the following conventions.
-
-| Scenario | Quantity before truncating to one contract |
-|---|---|
-| through | One for an individual crossing of at least one contract, otherwise zero |
-| back | B + max(0, A − Q) |
-| half_ahead | B + max(0, A − Q/2) with half the initial queue rounded up in storage units |
-| front | B + A |
-| depletion_cap | B + min(A, max(0, R − Q)) for reconciled records |
-
-The conservative back scenario gives no cancellation credit. In the cap calculation, at most R − A can be cancellations when executions are included in reductions. Subtracting R in full and then crediting A again would count trade reductions twice. The cap assumes unchanged order flow, displayed priority, admission, compatible clocks and a complete link between executions and decreases. There are no baseline lower-price trades. These are conditional quantities, not fills.
-
-If A exceeds R or the book resets, the cap scenario assigns zero modeled cash and the separate [outer ranges](../tables/queue_bounds.csv) allow the entire unit. The latter enumerate zero through the allowed size in hundredths and sum each order's minimum and maximum possible cash. A negative shift moves the print window earlier. Moving the print window by ±250 ms while holding the depth path fixed illustrates sensitivity to source clocks. The second recorder checks the best prices and sizes on the common date. It can check the initial queue size only. Neither source identifies order ownership, exact cancellations ahead, or hidden priority.

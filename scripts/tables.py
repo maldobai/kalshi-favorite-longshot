@@ -1,6 +1,7 @@
 """Render the paper's numerical tables from aggregate CSVs only."""
 
 import csv
+import json
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
@@ -49,107 +50,341 @@ def save(name, rows):
     (DEST / (name + ".tex")).write_text("\n".join(rows) + "\n")
 
 
+def meta(name):
+    return json.loads((BASE / "tables" / (name + ".json")).read_text())
+
+
+def span(lo, hi, prec=2):
+    return "$[" + f"{float(lo):.{prec}f}, {float(hi):.{prec}f}" + "]$"
+
+
+def qty(value):
+    f = float(value)
+    return str(int(f)) if f == int(f) else f"{f:.2f}"
+
+
 def generate():
     DEST.mkdir(exist_ok=True, parents=True)
-    cov = read("coverage")
-    pl = read("families")
-    fr = read("frictions")
-    rates = read("robustness")
-    sample = []
-    main = []
-    cost = []
-    caps = []
-    stress = []
-    for group, name, clock in FAMS:
-        c = find(cov, family=group)
-        sample.append(
+    orders = read("queue_bounds")
+    tags = read("tagged")
+
+    def q(sample="football", lead=15, side="underdog", lag=250, h=60):
+        return find(
+            orders,
+            sample=sample,
+            lead=str(lead),
+            side=side,
+            lag_ms=str(lag),
+            seconds=str(h),
+        )
+
+    probe = q()
+    audit = meta("priority_audit")
+    football = meta("nfl_audit")
+    main = meta("study")
+    coin = meta("bitcoin_audit")
+    all_tags = find(tags, symbol="All")
+
+    def tag(k):
+        return int(all_tags[k])
+
+    reported = tag("miss_upper") + tag("miss_lower")
+    intervals = read("paired")
+
+    def sp(metric):
+        return find(
+            intervals, group="Sports", sample="all", blocking="week", metric=metric
+        )
+
+    selection = find(
+        read("depth_selection"), timing="pre30", gate="second", cohort="all"
+    )
+    screen = find(read("selection"), group="KXNBAGAME")
+    rare = meta("rare")
+    m = {
+        "Games": num(probe["n"]),
+        "Dates": num(probe["dates"]),
+        "Traded": num(probe["price_touches"]),
+        "TouchUnits": dec(probe["naive_units"]),
+        "MaxUnits": qty(probe["upper_units"]),
+        "Excess": dec(probe["gap_per100"]),
+        "DateCI": span(probe["low"], probe["high"]),
+        "WeekCI": span(audit["low"], audit["high"]),
+        "WeekCount": num(audit["weeks"]),
+        "Matched": num(probe["venue_matches"]),
+        "Tagged": num(tag("n")),
+        "Hit": num(tag("realized")),
+        "Touch": num(tag("touch")),
+        "Ignored": num(tag("naive_misses")),
+        "Over": num(tag("touch_false")),
+        "Narrow": f"{100 * (1 - tag('ambiguous') / (tag('aggregate_possible') - tag('trade_only'))):.1f}",
+        "TagMiss": num(reported),
+        "WideMiss": num(tag("coarse_miss")),
+        "NasMessages": num(tag("messages")),
+        "TagRange": num(tag("ambiguous")),
+        "WideRange": num(tag("aggregate_possible") - tag("trade_only")),
+        "TagForced": num(tag("forced")),
+        "TagPossible": num(tag("possible")),
+        "TagPct": f"{100 * tag('realized') / tag('n'):.2f}",
+        "CancelPct": f"{100 * tag('stop_cancel') / tag('n'):.1f}",
+        "MessageCount": num(football["messages"] + audit["mirror_messages"]),
+        "Days": num(football["files"] + audit["mirror_day_files"]),
+        "Coin": num(q("bitcoin", 5)["n"]),
+        "CoinUnknown": num(q("bitcoin", 5)["unresolved"]),
+        "BtcRows": num(coin["files"]["book"]["rows"]),
+        "Primary": num(main["primary"]),
+        "Ledger": num(main["paired_market_times"]),
+        "Tests": num(main["tests"]),
+        "Nba": num(screen["all_n"]),
+        "Late": num(screen["hold_trades"]),
+        "NbaReturn": dec(screen["all_roi_pct"]),
+        "LateReturn": dec(screen["hold_roi_pct"]),
+        "LateP": f"{float(screen['hold_p_one_sided']):.4f}",
+        "MinP": f"{min(float(x['p']) for x in read('search')):.5f}",
+        "Gap": dec(sp("gap_pp")["estimate"]),
+        "GapCI": span(sp("gap_pp")["low"], sp("gap_pp")["high"]),
+        "CashGap": dec(sp("net_difference_c")["estimate"]),
+        "RetGap": pm(sp("roi_difference_pp")["estimate"]),
+        "RetCI": span(sp("roi_difference_pp")["low"], sp("roi_difference_pp")["high"]),
+        "Shift": pm(selection["gap_shift_pp"]),
+        "ShiftCI": span(selection["gap_shift_pp_lo"], selection["gap_shift_pp_hi"]),
+        "RobustCI": span(selection["cr1_lo"], selection["cr1_hi"]),
+        "RareRejection": f"{100 * rare['model_rejection']:.2f}",
+        "CommonMLB": num(
+            find(read("clock_check"), series="KXMLBGAME")["at_or_after_code"]
+        ),
+        "Quiet": num(read("index_volume")[0]["both_zero"]),
+    }
+    # Classification loss counts an ambiguous outcome at a fraction of one error.
+    gained = tag("aggregate_possible") - tag("trade_only") - tag("ambiguous")
+    dominated = sum(
+        int(t["aggregate_possible"]) - int(t["trade_only"]) - int(t["ambiguous"])
+        for t in tags
+        if t["symbol"] in ("MSFT", "INTC")
+    )
+    m.update(
+        Resolved=num(gained),
+        Concentration=f"{100 * dominated / gained:.1f}",
+        Threshold=f"{(reported - tag('coarse_miss')) / gained:.5f}",
+    )
+    save(
+        "estimates",
+        [r"\newcommand{\res" + name + "}{" + value + "}" for name, value in m.items()],
+    )
+    reference = []
+    for source, title in [("football", "First"), ("mirror", "Other")]:
+        for lead in (15, 60):
+            for side in ("favorite", "underdog"):
+                z = q(source, lead, side)
+                reference.append(
+                    row(
+                        title if lead == 15 and side == "favorite" else "",
+                        str(lead) if side == "favorite" else "",
+                        side[0].upper(),
+                        num(z["price_touches"]),
+                        f"{float(z['median_ahead']) / 1000:,.1f}",
+                        dec(z["naive_units"]),
+                        num(z["unresolved"]),
+                        span(z["lower_units"], z["upper_units"], 0),
+                        dec(z["gap_per100"]),
+                    )
+                )
+        if source == "football":
+            reference.append(r"\midrule")
+    save("priority", reference)
+    horizons = []
+    for h in (1, 5, 15, 30, 60, 120, 240):
+        x = q(h=h)
+        y = q("bitcoin", 5, h=h)
+
+        def fields(z):
+            return [
+                dec(z["naive_units"]),
+                num(z["unresolved"]),
+                span(z["lower_units"], z["upper_units"], 0),
+            ]
+
+        horizons.append(row(str(h), *fields(x), *fields(y)))
+    save("horizons", horizons)
+    cash = []
+    for label, source, lead in [
+        ("NFL, first", "football", 15),
+        ("NFL, other", "mirror", 15),
+        ("Bitcoin", "bitcoin", 5),
+    ]:
+        for side in ("favorite", "underdog"):
+            x = q(source, lead, side)
+            y = q(source, lead, side, lag=1000)
+            cash.append(
+                row(
+                    label if side == "favorite" else "",
+                    side[0].upper(),
+                    num(x["rejected"]),
+                    pm(x["naive_net"]),
+                    span(x["net_low"], x["net_high"]),
+                    num(y["rejected"]),
+                    span(y["net_low"], y["net_high"]),
+                )
+            )
+    save("cash", cash)
+    clocks = []
+    for name, src in [("First", "football"), ("Other", "mirror")]:
+        for lag in (250, 1000):
+            sub = [
+                r
+                for r in read("feed_alignment")
+                if r["sample"] == src and int(r["lag_ms"]) == lag
+            ]
+
+            def total(k):
+                return num(sum(int(z[k]) for z in sub))
+
+            clocks.append(
+                row(
+                    name if lag == 250 else "",
+                    num(lag),
+                    *[
+                        total(k)
+                        for k in (
+                            "exact_trades",
+                            "exact_receipt_matched",
+                            "exact_matched",
+                            "receipt_aggregate_failure",
+                            "exact_venue_failure",
+                        )
+                    ],
+                )
+            )
+    save("alignment", clocks)
+    bench = []
+    for t in tags:
+        if t["symbol"] == "All":
+            bench.append(r"\midrule")
+        bench.append(
             row(
-                name,
+                t["symbol"],
                 *[
-                    num(c[k])
-                    for k in [
-                        "eligible",
-                        "missing",
-                        "invalid",
-                        "tie",
-                        "no_entry",
-                        "paired",
-                    ]
+                    num(t[k])
+                    for k in (
+                        "n",
+                        "touch",
+                        "trade_only",
+                        "realized",
+                        "forced",
+                        "possible",
+                        "miss_lower",
+                        "miss_upper",
+                    )
                 ],
-                dec(100 * int(c["paired"]) / int(c["eligible"])),
             )
         )
-        a, b, x, y = [
-            find(pl, family=group, time=clock, side=side, sample=part)
-            for part in ["all", "holdout"]
-            for side in ["favorite", "underdog"]
-        ]
-        main.append(
+    save("tagged", bench)
+    by_time = []
+    for r in read("tagged_horizons"):
+        if r["symbol"] != "All":
+            continue
+        difference = int(r["aggregate_possible"]) - int(r["trade_only"])
+        window = int(r["possible"]) - int(r["forced"])
+        by_time.append(
+            row(
+                r["seconds"],
+                num(r["realized"]),
+                num(r["touch"]),
+                num(difference),
+                num(window),
+                num(r["coarse_miss"]),
+                num(int(r["miss_lower"]) + int(r["miss_upper"])),
+            )
+        )
+    save("validation_time", by_time)
+
+    returns = []
+    for f, name, clock in FAMS:
+        x = find(read("coverage"), family=f)
+
+        def get(s):
+            return find(read("frictions"), group=f, side=s)
+
+        a, b = get("favorite"), get("underdog")
+        returns.append(
             row(
                 name,
-                num(a["trades"]),
-                pm(a["roi_pct"]),
-                pm(b["roi_pct"]),
-                num(x["trades"]),
-                pm(x["roi_pct"]),
-                pm(y["roi_pct"]),
+                num(x["eligible"]),
+                num(x["paired"]),
+                pm(a["net_roi_pct"]),
+                pm(b["net_roi_pct"]),
+                pm(b["ask_free_roi_pct"]),
+                pm(b["net_c"]),
             )
         )
-        for label in ("favorite", "underdog"):
-            v = find(fr, group=group, side=label)
-            n = name if label == "favorite" else ""
-            side = "F" if label == "favorite" else "U"
-            cost.append(
+    save("returns", returns)
+    depth = []
+    for label, cohort in [
+        ("Matched", "matched"),
+        ("Omitted", "omitted"),
+        ("Full depth sample", "all"),
+    ]:
+        x = find(read("depth_selection"), gate="second", timing="pre30", cohort=cohort)
+        depth.append(
+            row(
+                label,
+                num(x["n"]),
+                num(x["dates"]),
+                pm(x["gap_pp"]),
+                pm(x["f_roi_pct"]),
+                pm(x["u_roi_pct"]),
+            )
+        )
+    save("selection", depth)
+    power = []
+    for w in [30, 60, 100]:
+        for model, label in [
+            ("independent", "Independent"),
+            ("within_week_common", "Common within week"),
+        ]:
+            sub = [
+                x
+                for x in read("protocol_power")
+                if x["case"] == model and int(x["weeks"]) == w
+            ]
+            assert [float(x["mean_c"]) for x in sub] == [0, 1, 5, 10]
+            power.append(
                 row(
-                    n,
-                    side,
-                    signed3(v["edge_mid_c"]),
-                    signed3(v["movement_c"]),
-                    dec(v["half_spread_c"]),
-                    dec(v["fee_c"]),
-                    pm(v["net_c"]),
+                    str(w) if model == "independent" else "",
+                    sub[0]["entries"] if model == "independent" else "",
+                    label,
+                    *[dec(100 * float(x["rate"])) for x in sub],
                 )
             )
-            caps.append(
+    save("power", power)
+    timing = []
+    for key, label in [
+        ("Sports_pre30", "Sports, 30 min"),
+        ("Sports_pre5", "Sports, 5 min"),
+        ("Sports_post45", "Sports, +45 min"),
+        ("NBA_band", "NBA band"),
+        ("BTC", "Bitcoin"),
+        ("BTC_matched", "Bitcoin, matched"),
+        ("BTC_proxy", "Bitcoin, filtered"),
+    ]:
+        for side in ("favorite", "underdog"):
+            t = find(read("passive"), group=key, side=side)
+            timing.append(
                 row(
-                    n,
-                    side,
-                    pm(v["net_roi_pct"]),
-                    pm(v["ask_free_roi_pct"]),
-                    pm(v["all_bid_free_roi_pct"]),
-                    num(v["cap_n"]),
-                    pm(v["cap_roi_pct"]),
+                    label if side == "favorite" else "",
+                    side[0].upper(),
+                    *[
+                        num(t[k])
+                        for k in ("signals", "rejected", "touch_only", "through")
+                    ],
+                    pm(t["strict_pnl"]),
+                    pm(t["free_pnl"]),
                 )
             )
-            z = find(rates, group="All " + group, side=label)
-            stress.append(
-                row(
-                    n,
-                    side,
-                    pm(z["decision_now_roi"]),
-                    pm(z["one_dollar_roi"]),
-                    pm(z["calendar_late_roi"]),
-                    pm(z["near_even_roi"]) if group in ["Weather", "Equity"] else "--",
-                )
-            )
-    save("coverage", sample)
-    save("returns", main)
-    save("decomposition", cost)
-    save("caps", caps)
-    save("robustness", stress)
-    app = []
-    first = None
+    save("tape", timing)
+    detail = []
     for r in read("series"):
-        if first != r["family"]:
-            if first:
-                app.append(r"\addlinespace[5pt]")
-            first = r["family"]
-            app.append(
-                r"\multicolumn{7}{@{}l}{\itshape "
-                + dict((f, n) for f, n, _ in FAMS)[first]
-                + r"} \\"
-            )
-        app.append(
+        detail.append(
             row(
                 r["display"].replace("&", r"\&"),
                 num(r["n"]),
@@ -160,276 +395,8 @@ def generate():
                 pm(r["late_u_roi"]),
             )
         )
-    save("series", app)
-    tape = read("passive")
-    evidence = []
-    for k, name in [
-        ("Sports_pre30", "Sports $-30$"),
-        ("Sports_pre5", "Sports $-5$"),
-        ("Sports_post45", "Sports $+45$"),
-        ("NBA_band", "NBA band"),
-        ("BTC", "Bitcoin"),
-    ]:
-        for j, side in enumerate(("favorite", "underdog")):
-            r = find(tape, group=k, side=side)
-            evidence.append(
-                row(
-                    "" if j else name,
-                    "U" if j else "F",
-                    num(r["signals"]),
-                    num(r["rejected"]),
-                    num(r["touch_only"]),
-                    num(r["through"]),
-                    pm(r["strict_pnl"]) if int(r["through"]) else "0.00",
-                    pm(r["free_pnl"]) if int(r["through"]) else "0.00",
-                    pm(r["per_signal_c"]) if int(r["through"]) else "0.00",
-                )
-            )
-    save("execution", evidence)
-    nba = read("nba")
-    save(
-        "nba",
-        [
-            row(
-                label,
-                num(r["n"]),
-                num(r["wins"]),
-                dec(r["cost"]),
-                pm(r["net"]),
-                pm(r["roi_pct"]),
-                pm(r["adverse"]),
-            )
-            for x, label in [
-                ("early", "Early"),
-                ("validation", "Middle"),
-                ("holdout", "Late"),
-                ("main", "Full sample"),
-            ]
-            for r in [find(nba, leg="0", lead="30", sample=x)]
-        ],
-    )
-
-
-def interval(r):
-    return (
-        f"${float(r['estimate']):+.2f}$"
-        + r" \scriptsize "
-        + f"$[{float(r['low']):.2f},{float(r['high']):.2f}]$"
-    )
-
-
-def additional():
-    import json
-
-    pr = read("paired")
-    thresholds = read("thresholds")
-    select = read("selection")
-    nba = find(select, group="KXNBAGAME")
-    base = json.loads((BASE / "tables/study.json").read_text())
-    tape = read("passive")
-    sports = find(read("frictions"), group="Sports", side="underdog")
-
-    def pick(k, g="Sports", sample="all", blocking="week"):
-        return find(pr, group=g, sample=sample, blocking=blocking, metric=k)
-
-    def span(r):
-        return f"$[{float(r['low']):.2f}, {float(r['high']):.2f}]$"
-
-    def signed(v):
-        return f"${float(v):+.2f}$"
-
-    p = pick("net_difference_c")
-    d = pick("roi_difference_pp")
-    q = pick("gap_pp")
-    main = find(thresholds, family="Sports")
-    sel = read("depth_selection")
-    om = find(sel, gate="second", timing="pre30", cohort="omitted")
-    keep = find(sel, gate="second", timing="pre30", cohort="matched")
-    allq = find(sel, gate="second", timing="pre30", cohort="all")
-    football = json.loads((BASE / "tables/nfl_audit.json").read_text())
-    sp = read("sports_funnel")
-
-    def total(k):
-        return num(sum(int(x[k]) for x in sp))
-
-    def signedfield(row, k):
-        return signed(row[k])
-
-    macros = {
-        "PrimaryCount": num(base["primary"]),
-        "PairCount": num(base["paired_market_times"]),
-        "EligibleCount": num(base["eligible"]),
-        "NumberOfTests": num(base["tests"]),
-        "PositiveCount": num(base["positive_full"]),
-        "Games": num(sports["n"]),
-        "UnderdogRate": dec(sports["win_pct"]),
-        "UnderdogMid": dec(sports["mid_pct"]),
-        "UnderdogCost": dec(main["u_break_even_pct"]),
-        "CashParity": dec(main["cash_parity_pct"]),
-        "ReturnParity": dec(main["roi_parity_pct"]),
-        "Gap": dec(q["estimate"]),
-        "GapInterval": span(q),
-        "CashAdvantage": dec(p["estimate"]),
-        "CashInterval": span(p),
-        "ROIDiff": signed(d["estimate"]),
-        "ROIInterval": span(d),
-        "USportROI": signed(sports["net_roi_pct"]),
-        "FSportROI": signed(
-            find(read("frictions"), group="Sports", side="favorite")["net_roi_pct"]
-        ),
-        "USportNet": signed(sports["net_c"]),
-        "GrossInterval": span(pick("gross_u_c")),
-        "NBAFull": num(nba["all_n"]),
-        "NBALate": num(nba["hold_trades"]),
-        "NBAFullROI": dec(nba["all_roi_pct"]),
-        "NBALateROI": dec(nba["hold_roi_pct"]),
-        "NBAP": f"{float(nba['hold_p_one_sided']):.4f}",
-        "NBAPAdj": f"{float(nba['holm_p']):.2f}",
-        "NBAWeek": span(pick("u_net_c", "NBA_band", "holdout")),
-        "NBAFort": span(pick("u_net_c", "NBA_band", "holdout", "fortnight")),
-        "NBAShift": span(pick("u_net_c", "NBA_band", "holdout", "shifted_fortnight")),
-        "MissingDepth": num(om["n"]),
-        "KeptDepth": num(keep["n"]),
-        "AllDepth": num(allq["n"]),
-        "KeptGap": signedfield(keep, "gap_pp"),
-        "TotalGap": signedfield(allq, "gap_pp"),
-        "DepthShift": signedfield(allq, "gap_shift_pp"),
-        "FootGames": num(football["games"]),
-        "Messages": num(football["messages"]),
-        "FootFiles": num(football["files"]),
-        "FootExact": num(football["exact"]),
-        "SportCandidates": total("catalog"),
-        "ListedPairs": total("scheduled_pairs"),
-        "NonbinaryOpen": total("nonstandard_time_before_dedup"),
-        "ValidOverlap": total("exact"),
-        "NBATouches": num(find(tape, group="NBA_band", side="underdog")["touch_only"]),
-        "ScoreTests": num(sum(bool(x["score_ss"]) for x in read("search"))),
-        "MinP": f"{min(float(x['p']) for x in read('search')):.5f}",
-    }
-    save(
-        "estimates",
-        [
-            r"\newcommand{\res" + name + "}{" + str(v) + "}"
-            for name, v in macros.items()
-        ],
-    )
-    save(
-        "parity",
-        [
-            row(
-                name,
-                *[
-                    dec(t[k])
-                    for k in [
-                        "hit_pct",
-                        "cash_parity_pct",
-                        "roi_parity_pct",
-                        "u_break_even_pct",
-                    ]
-                ],
-            )
-            for group, name, _ in FAMS
-            for t in [find(thresholds, family=group)]
-        ],
-    )
-    joint = []
-    for label, group, period in [(name, g, "all") for g, name, _ in FAMS] + [
-        ("Sports, late", "Sports", "holdout"),
-        ("Sports, common", "Sports", "common_late"),
-    ]:
-        points = [
-            pick(k, group, period)
-            for k in ["gap_pp", "net_difference_c", "roi_difference_pp"]
-        ]
-        if period == "holdout":
-            joint.append(r"\midrule")
-        joint.append(
-            row(label, num(points[0]["blocks"]), *[interval(v) for v in points])
-        )
-    save("paired", joint)
-    coverage = []
-    for name, clock in [("Pre 30", "pre30"), ("Pre 5", "pre5"), ("Post 45", "post45")]:
-        for label, part in [
-            ("Matched", "matched"),
-            ("Omitted", "omitted"),
-            ("All", "all"),
-        ]:
-            r = find(sel, gate="second", timing=clock, cohort=part)
-            if clock != "pre30" and part == "omitted":
-                continue
-            if part == "matched" and clock != "pre30":
-                coverage.append(r"\addlinespace[4pt]")
-            coverage.append(
-                row(
-                    name if part == "matched" else "",
-                    label,
-                    num(r["n"]),
-                    num(r["dates"]),
-                    pm(r["gap_pp"]),
-                    pm(r["f_roi_pct"]),
-                    pm(r["u_roi_pct"]),
-                )
-            )
-    save("depth", coverage)
-    nfl = read("nfl_queue")
-    bounds = read("queue_bounds")
-    queue = []
-    for lead in ("60", "15"):
-        for position, side in enumerate(("favorite", "underdog")):
-            key = dict(lead=lead, side=side, lag_ms="250")
-            z = find(nfl, scenario="back", **key)
-            y = find(nfl, scenario="front", **key)
-            b = find(bounds, window_shift_ms="0", **key)
-            queue.append(
-                row(
-                    lead if not position else "",
-                    "U" if position else "F",
-                    num(z["touches"]),
-                    f"{float(z['median_ahead']) / 1000:,.1f}",
-                    dec(z["units"]),
-                    dec(y["units"]),
-                    pm(y["net"]),
-                    num(b["possibly_positive_quantity"]),
-                    f"$[{float(b['min_net']):.3f},{float(b['max_net']):.3f}]$",
-                )
-            )
-    save("queue", queue)
-    bounds = []
-    for g, name, _ in FAMS:
-        for s in ("favorite", "underdog"):
-            x = find(read("coverage_bounds"), family=g, side=s)
-            bounds.append(
-                row(
-                    name if s == "favorite" else "",
-                    "F" if s == "favorite" else "U",
-                    num(x["missing_entry"]),
-                    num(x["missing_entry_wins"]),
-                    pm(x["known_net"]),
-                    pm(x["decision_lower"]),
-                    pm(x["decision_upper"]),
-                )
-            )
-    save("bounds", bounds)
-    risk = []
-    for group, name, clock in FAMS:
-        for side in ("favorite", "underdog"):
-            r = find(
-                read("families"), family=group, time=clock, side=side, sample="all"
-            )
-            risk.append(
-                row(
-                    name if side == "favorite" else "",
-                    "F" if side == "favorite" else "U",
-                    f"{float(r['spend']):,.2f}",
-                    pm(r["pnl"]),
-                    dec(r["max_drawdown"]),
-                    dec(r["max_open_cost"]),
-                    dec(r["median_hold_h"]),
-                )
-            )
-    save("risk", risk)
+    save("series", detail)
 
 
 if __name__ == "__main__":
     generate()
-    additional()

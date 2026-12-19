@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 
 from . import coverage as missing, limits, nba, microstructure, paired, provenance
-from . import sensitivity
+from . import sensitivity, queue_tables, stress
 from .names import LABELS
+from .compare import ledger_digest
 from .replay import CENT, PRIMARY, write_csv
 from .storage import ROOT
 from .summary import interval, read_pairs
@@ -181,7 +182,16 @@ def export(private, out, btc_path, depth, nfl, quotes):
         raise ValueError("Enable assertions to verify the reference snapshot")
     if any(
         out.is_relative_to(root)
-        for root in (ROOT, btc_path, nfl, quotes, depth, private)
+        for root in (
+            ROOT,
+            btc_path,
+            nfl,
+            quotes,
+            depth,
+            private,
+            Path(os.environ["STUDY_BTC_BOOKS"]).resolve(),
+            Path(os.environ["STUDY_LOBSTER"]).resolve(),
+        )
     ):
         raise ValueError("write aggregate tables outside the archive")
     manifest = json.loads((private / "verified.json").read_text())
@@ -321,7 +331,22 @@ def export(private, out, btc_path, depth, nfl, quotes):
     sensitivity.run(raw, coverage, out)
     missing.run(raw, coverage, out, quotes)
     inventory = microstructure.run(nfl, depth, raw, out)
-    provenance.publish(private, out, inventory)
+    stress.run(raw, out)
+    additional = queue_tables.run(
+        nfl,
+        depth,
+        depth.parent / "mirror",
+        Path(os.environ["STUDY_BTC_BOOKS"]),
+        Path(os.environ["STUDY_LOBSTER"]),
+        out,
+        private,
+        raw,
+    )
+    provenance.publish(private, out, inventory, additional)
+    metrics["economic_ledgers"] = dict(
+        pairs=ledger_digest(private / "pairs.csv"),
+        priority=ledger_digest(private / "priority_ledger.csv"),
+    )
     metrics["aggregate_sha256"] = {
         p.name: hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(out.iterdir())
@@ -338,9 +363,17 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--depth", type=Path, required=True)
     cfg = parser.parse_args()
-    for key in ("STUDY_BTC_TAPE", "STUDY_NFL", "STUDY_QUOTES", "STUDY_ARCHIVE"):
+    for key in (
+        "STUDY_BTC_TAPE",
+        "STUDY_NFL",
+        "STUDY_QUOTES",
+        "STUDY_ARCHIVE",
+        "STUDY_BTC_BOOKS",
+        "STUDY_LOBSTER",
+    ):
         if not os.environ.get(key) or not Path(os.environ[key]).is_dir():
             parser.error("missing input " + key)
+    os.umask(0o077)
     export(
         cfg.private.resolve(),
         cfg.out.resolve(),

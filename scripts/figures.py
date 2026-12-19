@@ -51,10 +51,6 @@ def one(rows, **keys):
     return matches[0]
 
 
-def fmt(x):
-    return f"{x:+.2f}".replace("-", "−")
-
-
 def save(fig, name):
     OUT.mkdir(exist_ok=True, parents=True)
     fig.savefig(
@@ -63,176 +59,6 @@ def save(fig, name):
         metadata={"CreationDate": DATE, "ModDate": DATE, "Creator": "Matplotlib"},
     )
     plt.close(fig)
-
-
-def families():
-    rows = get("families")
-    fig = plt.figure(figsize=(6.38, 2.92))
-    fig.text(
-        0.01, 0.917, "Average net cents per contract", fontsize=10, weight="normal"
-    )
-    legend = [
-        Line2D(
-            [0],
-            [0],
-            marker=m,
-            color=c,
-            lw=1.15,
-            markersize=4.7,
-            markerfacecolor=c if m == "o" else "white",
-            markeredgecolor=c,
-            label=label,
-        )
-        for c, m, label in [(DARK, "o", "Favorite"), (SECONDARY, "D", "Underdog")]
-    ]
-    fig.legend(
-        handles=legend,
-        ncol=2,
-        loc="upper right",
-        frameon=False,
-        bbox_to_anchor=(1, 1),
-        fontsize=8.4,
-        columnspacing=1.2,
-    )
-    for i, sample in enumerate(["all", "holdout"]):
-        ax = fig.add_axes([0.171 + i * 0.42, 0.125, 0.312, 0.675])
-        ax.set_ylim(-0.48, 3.5)
-        ax.set_xlim(-11.1, 5.5)
-        ax.set_xticks([-10, -5, 0, 5])
-        ax.set_yticks([])
-        ax.tick_params(axis="x", pad=4, labelsize=8)
-        ax.xaxis.grid(True, c=GRID, lw=0.6)
-        ax.axvline(0, color=GREY, lw=0.87)
-        ax.set_title(
-            ["(a) Full sample", "(b) Late dates by series"][i],
-            fontsize=8.9,
-            weight="normal",
-            pad=6,
-            loc="left",
-        )
-        for j, (fam, t, name) in enumerate(
-            [
-                ("Sports", "pre30", "Sports"),
-                ("Crypto", "minute5", "Crypto"),
-                ("Weather", "local10", "Weather"),
-                ("Equity", "ny13", "Indices"),
-            ]
-        ):
-            mid = 3 - j
-            if i == 0:
-                ax.text(
-                    -0.075,
-                    mid,
-                    name,
-                    fontsize=9.2,
-                    ha="right",
-                    va="center",
-                    transform=ax.get_yaxis_transform(),
-                )
-            if j:
-                ax.axhline(
-                    mid + 0.5,
-                    xmin=-0.5 if i == 0 else 0,
-                    xmax=1.26,
-                    color=GRID,
-                    lw=0.63,
-                    clip_on=False,
-                )
-            for k, side in enumerate(["favorite", "underdog"]):
-                r = one(rows, family=fam, time=t, side=side, sample=sample)
-                val, lo, hi = [
-                    float(r[x]) for x in ["avg_net_c", "ci_low_c", "ci_high_c"]
-                ]
-                y = mid + 0.16 - k * 0.32
-                color = (DARK, SECONDARY)[k]
-                ax.hlines(y, lo, hi, color=color, lw=1.6)
-                ax.plot(
-                    val,
-                    y,
-                    marker=("o", "D")[k],
-                    ms=4.7 if not k else 4.2,
-                    color=color,
-                    markerfacecolor=color if k == 0 else "white",
-                    markeredgewidth=1.15,
-                )
-                ax.text(
-                    1.02,
-                    y,
-                    fmt(val),
-                    ha="left",
-                    va="center",
-                    color=color,
-                    transform=ax.get_yaxis_transform(),
-                    fontsize=8.5,
-                )
-    save(fig, "families")
-
-
-def bands():
-    rows = get("sports_bands")
-    fig = plt.figure(figsize=(6.38, 2.60))
-    ax = fig.add_axes([0.087, 0.25, 0.89, 0.575])
-    ax.set_ylim(-6.2, 3.5)
-    ax.set_axisbelow(True)
-    ax.grid(axis="y", color=GRID, lw=0.6)
-    ax.axhline(0, c=GREY, lw=0.85)
-    ax.set_xticks(range(10))
-    ax.set_xlim(-0.6, 9.6)
-    ax.set_xticklabels(
-        [str(x) + "–" + str(x + 5) for x in range(0, 50, 5)], fontsize=8.1
-    )
-    ax.set_yticks([-6, -4, -2, 0, 2])
-    ax.tick_params(axis="y", labelsize=8)
-    for i, r in enumerate(rows):
-        before = float(r["hit_pct"]) - float(r["dog_mid_pct"])
-        after = float(r["net_c"])
-        ax.plot([i - 0.09, i + 0.09], [before, after], lw=1.2, c=GRID)
-        ax.scatter(
-            i - 0.09, before, s=31, facecolor="white", edgecolor=DARK, lw=1.5, zorder=4
-        )
-        ax.vlines(
-            i + 0.09,
-            float(r["low"]),
-            float(r["high"]),
-            lw=1.15,
-            color=SECONDARY,
-            zorder=2,
-        )
-        ax.scatter(i + 0.09, after, color=DARK, marker="D", s=19, zorder=4)
-    ax.set_xlabel("Underdog midpoint at the decision (cents)", labelpad=7, fontsize=8.6)
-    fig.text(0.012, 0.902, "Cents per contract", fontsize=9.2, weight="normal")
-    fig.legend(
-        handles=[
-            Line2D(
-                [],
-                [],
-                marker="o",
-                markerfacecolor="white",
-                markeredgecolor=DARK,
-                mew=1.3,
-                ls="none",
-                label="Payout less midpoint",
-                markersize=5,
-            ),
-            Line2D(
-                [],
-                [],
-                marker="D",
-                color=DARK,
-                ls="none",
-                label="Net profit and 95% interval",
-                markersize=4.5,
-            ),
-        ],
-        ncol=2,
-        loc="upper right",
-        frameon=False,
-        bbox_to_anchor=(1, 1),
-        fontsize=8.2,
-        columnspacing=0.8,
-        handletextpad=0.25,
-    )
-    save(fig, "bands")
 
 
 def frontier():
@@ -278,45 +104,211 @@ def frontier():
     save(fig, "frontier")
 
 
-def timing():
-    data = get("nba")
-    fig = plt.figure(figsize=(6.38, 2.45))
-    ax = fig.add_axes([0.096, 0.246, 0.862, 0.601])
-    ax.yaxis.grid(True, color=GRID, lw=0.6)
-    for leg, c, m, label in [
-        ("0", DARK, "o", "Original listing"),
-        ("1", SECONDARY, "s", "Other listing"),
-    ]:
-        rows = [r for r in data if r["sample"] == "main" and r["leg"] == leg]
-        ax.plot(
-            [int(r["lead"]) for r in rows],
-            [float(r["roi_pct"]) for r in rows],
-            c=c,
-            marker=m,
-            lw=1.2,
-            ms=4.1,
-            markerfacecolor=c if leg == "0" else "white",
-            markeredgewidth=1,
-            ls="-" if leg == "0" else "--",
-            label=label,
+def allocation():
+    """A fixed illustrative path. The diamond is outside measured depth."""
+    from matplotlib.patches import Rectangle
+
+    fig = plt.figure(figsize=(6.45, 2.63))
+    ax = fig.add_axes([0.005, 0.016, 0.99, 0.97])
+    ax.set(xlim=(0, 9.6), ylim=(-0.12, 4.45))
+    ax.axis("off")
+    cols = (3.42, 5.88, 8.33)
+    for cx, title in zip(cols, ("After addition", "After cancellation", "After trade")):
+        ax.text(cx, 4.17, title, ha="center", va="center", fontsize=9.3)
+    ax.plot([0.04, 9.55], [3.87, 3.87], lw=0.65, color=GREY)
+    for x, v in zip(cols, (4, 2, 1)):
+        ax.text(x, 3.51, str(v), ha="center", va="center", fontsize=10)
+    ax.text(0.035, 3.51, "Visible quantity", va="center", fontsize=9)
+    ax.plot([0.04, 9.55], [3.16, 3.16], lw=0.55, color=GRID)
+    for i, (title, items, caption) in enumerate(
+        [
+            ("Cancel ahead", ["AATT", "TT", "T"], "One unit of credit"),
+            ("Cancel behind", ["AATT", "AA", "A"], "No credit"),
+        ]
+    ):
+        y = 2.64 - i * 1.37
+        ax.text(0.035, y, title, va="center", fontsize=9.1)
+        for j, (cx, units) in enumerate(zip(cols, items)):
+            pos = units.count("A")
+            nodes = list(units)
+            if not (i == 0 and j == 2):
+                nodes.insert(pos, "X")
+            for k, ch in enumerate(nodes):
+                x = cx + (k - (len(nodes) - 1) / 2) * 0.39
+                if ch == "X":
+                    ax.plot(
+                        x,
+                        y,
+                        marker="D",
+                        ms=6.0,
+                        color=INK,
+                        markerfacecolor="white",
+                        markeredgewidth=1.1,
+                    )
+                else:
+                    ax.add_patch(
+                        Rectangle(
+                            (x - 0.151, y - 0.16),
+                            0.302,
+                            0.32,
+                            lw=0.72,
+                            facecolor=INK if ch == "A" else ".80",
+                            edgecolor=INK,
+                        )
+                    )
+            if j < 2:
+                ax.text(cx + 1.23, y, "→", fontsize=11, ha="center", va="center")
+        ax.text(
+            cols[-1],
+            y - 0.40,
+            caption,
+            ha="center",
+            va="center",
+            fontsize=8.4,
+            style="italic",
         )
-    ax.set_xlim(61, 4)
-    ax.set_ylim(0, 22)
-    ax.set_xticks([60, 45, 35, 30, 25, 20, 15, 10, 5])
-    ax.set_yticks([0, 5, 10, 15, 20], ["0%", "5%", "10%", "15%", "20%"])
-    ax.set_xlabel("Minutes before listed start", fontsize=8.5, labelpad=6)
-    ax.axvline(30, c=GREY, alpha=0.7, lw=0.7, ls=":", zorder=-1)
-    fig.text(0.014, 0.904, "Return on spend", fontsize=9.5, weight="normal")
-    fig.legend(
-        loc="upper right",
-        ncol=2,
-        frameon=False,
-        bbox_to_anchor=(1, 1.008),
-        fontsize=8.2,
+    ax.plot([0.04, 9.55], [0.44, 0.44], lw=0.55, color=GRID)
+    for x, m, c, text in [
+        (0.18, "s", INK, "Original size"),
+        (3.59, "D", "white", "Hypothetical bid"),
+        (7.14, "s", ".80", "Later size"),
+    ]:
+        ax.plot(x, 0.08, marker=m, ms=5.8, mec=INK, mfc=c, mew=0.85)
+        ax.text(x + 0.25, 0.08, text, fontsize=8.5, va="center")
+    save(fig, "allocation")
+
+
+def horizons():
+    observations = get("queue_bounds")
+    fig = plt.figure(figsize=(6.45, 2.99))
+    for j, (sample, lead, title) in enumerate(
+        [("football", "15", "(a) NFL"), ("bitcoin", "5", "(b) Bitcoin")]
+    ):
+        points = sorted(
+            (
+                r
+                for r in observations
+                if r["sample"] == sample
+                and r["lead"] == lead
+                and r["side"] == "underdog"
+                and r["lag_ms"] == "250"
+            ),
+            key=lambda z: int(z["seconds"]),
+        )
+        x = list(range(len(points)))
+
+        def y(k):
+            return [100 * float(r[k]) / int(r["n"]) for r in points]
+
+        ax = fig.add_axes([0.083 + 0.49 * j, 0.225, 0.406, 0.526])
+        ax.set_xlim(-0.22, 6.24)
+        ax.set_ylim(-5, 105)
+        ax.grid(axis="y", color=GRID, lw=0.6)
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_xticks(x, [str(v["seconds"]) for v in points])
+        ax.tick_params(pad=4, labelsize=8)
+        ax.set_title(title, pad=7, fontsize=10, loc="left")
+        ax.fill_between(x, y("lower_units"), y("upper_units"), color=".87", zorder=1)
+        ax.plot(x, y("lower_units"), color=GREY, lw=0.9, marker="_", ms=5)
+        ax.plot(
+            x, y("upper_units"), color=GREY, lw=1.25, marker="o", mfc="white", ms=4.4
+        )
+        ax.plot(
+            x, y("naive_units"), color=INK, lw=1.20, ls=(0, (4, 2)), marker="s", ms=3.6
+        )
+    fig.text(
+        0.5,
+        0.048,
+        "Order lifetime (seconds, discrete horizons)",
+        ha="center",
+        fontsize=9,
     )
-    save(fig, "timing")
+    fig.text(0.01, 0.933, "Units per 100 signals", fontsize=9.2)
+    from matplotlib.patches import Patch
+
+    fig.legend(
+        handles=[
+            Line2D(
+                [],
+                [],
+                marker="s",
+                ms=4,
+                lw=1,
+                color=INK,
+                ls="--",
+                label="At-price volume",
+            ),
+            Line2D(
+                [], [], marker="o", ms=4, lw=1, color=GREY, mfc="w", label="Upper limit"
+            ),
+            Patch(facecolor=".87", label="Full range"),
+        ],
+        ncol=3,
+        loc="upper right",
+        bbox_to_anchor=(1.005, 1.025),
+        frameon=False,
+        handlelength=1.6,
+        columnspacing=1.0,
+        fontsize=8.1,
+    )
+    save(fig, "horizons")
+
+
+def validation():
+    fig = plt.figure(figsize=(6.45, 3.08))
+    ax = fig.add_axes([0.128, 0.191, 0.83, 0.679])
+    ax.set_xlim(-0.5, 37)
+    ax.set_ylim(-0.6, 5.6)
+    ax.grid(axis="x", lw=0.55, color=GRID)
+    bench = get("tagged")
+    ax.set_yticks(range(6), [v["symbol"] for v in bench[::-1]])
+    ax.set_xticks(range(0, 36, 5))
+    ax.tick_params(pad=5, labelsize=8.7)
+    ax.axhline(0.47, lw=0.65, color=GREY)
+    for j, z in enumerate(bench[::-1]):
+
+        def rate(k):
+            return 100 * int(z[k]) / int(z["n"])
+
+        ax.plot(
+            [rate("forced"), rate("possible")],
+            [j, j],
+            color=".54",
+            lw=3.6,
+            solid_capstyle="butt",
+        )
+        for k, m, c in [
+            ("touch", "s", "white"),
+            ("trade_only", "^", "white"),
+            ("realized", "o", INK),
+        ]:
+            ax.plot(rate(k), j, ms=5.2, mec=INK, mfc=c, marker=m, mew=1)
+    ax.set_xlabel("Share of sampled orders (%)", labelpad=6, fontsize=8.9)
+    leg = [Line2D([], [], color=".54", lw=3.6, label="Ordered range")]
+    for text, m, c in [
+        ("Any print", "s", "white"),
+        ("Trade volume only", "^", "white"),
+        ("Observed", "o", INK),
+    ]:
+        leg.append(
+            Line2D([], [], marker=m, ms=4.8, mec=INK, mfc=c, ls="none", label=text)
+        )
+    fig.legend(
+        handles=leg,
+        ncol=4,
+        loc="upper center",
+        bbox_to_anchor=(0.52, 1.015),
+        columnspacing=1.1,
+        handletextpad=0.45,
+        handlelength=1.5,
+        frameon=False,
+        fontsize=8.4,
+    )
+    save(fig, "tagged")
 
 
 if __name__ == "__main__":
-    for fn in [families, bands, frontier, timing]:
-        fn()
+    allocation()
+    horizons()
+    validation()
+    frontier()

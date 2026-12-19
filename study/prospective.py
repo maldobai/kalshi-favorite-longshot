@@ -5,14 +5,16 @@ from collections import Counter, defaultdict
 from datetime import datetime, UTC
 import hashlib
 import json
-from math import sqrt
+from fractions import Fraction
+from math import prod
+import re
 from pathlib import Path
 
 from engine.orders import Book, UNIT, fee
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = ROOT / "protocol/nba-v1.json"
-DIGEST = "702568343c46b3880a4fc993b653fe5ca73d832c7b7343f4227b05b317c0c9aa"
+PLAN = ROOT / "protocol/nba-v2.json"
+DIGEST = "40391991e8ccc277d0ee864c731c67cf716acc5c9edf2e114ff7963bc0a416a9"
 
 
 def plan():
@@ -35,18 +37,87 @@ def integer(x, low=0, high=None):
     return x
 
 
-def asof(record, ticker, clock):
+def asof(record, ticker, clock, first):
     if record is None:
         return None
     if record["ticker"] != ticker or record["sequence_complete"] is not True:
         raise ValueError("unverified book")
-    if time(record["received"]) > clock or time(record["asof"]) != clock:
+    if not first <= time(record["received"]) <= clock or time(record["asof"]) != clock:
         raise ValueError("book outside locked deadline")
+    integer(record["bid_size"], 1)
+    integer(record["ask_size"], 1)
+    if not record.get("source"):
+        raise ValueError("missing preserved book source")
     return Book(integer(record["bid"]), integer(record["ask"]))
+
+
+def contracts(r, rule):
+    event = r.get("event", "")
+    prefix = rule["series"] + "-"
+    if not isinstance(event, str) or not re.fullmatch(
+        re.escape(prefix) + r"[A-Z0-9]+", event
+    ):
+        raise ValueError("missing NBA event identifier")
+    names = r.get("tickers")
+    if (
+        not isinstance(names, list)
+        or len(names) != 2
+        or not all(
+            isinstance(x, str) and re.fullmatch(re.escape(event) + r"-[A-Z0-9]+", x)
+            for x in names
+        )
+        or len(set(names)) != 2
+    ):
+        raise ValueError("expect two distinct participants of the same event")
+    return sorted(names)
+
+
+def validate_roster(roster, rule):
+    events = set()
+    tickers = set()
+    previous = None
+    for fixture, r in roster.items():
+        names = contracts(r, rule)
+        if (
+            r.get("fixture") != fixture
+            or r["event"] in events
+            or not tickers.isdisjoint(names)
+        ):
+            raise ValueError("invalid linkage or repeated instrument")
+        if previous is not None and time(r["start"]) < previous:
+            raise ValueError("unordered roster")
+        if {
+            "yes_units",
+            "final_at",
+            "final",
+            "refund_units",
+            "result",
+            "payout",
+        } & r.keys():
+            raise ValueError("outcome in decision record")
+        if not r.get("schedule_source"):
+            raise ValueError("missing fixture provenance")
+        events.add(r["event"])
+        tickers.update(names)
+        previous = time(r["start"])
+
+
+def evidence(values, costs, rule):
+    """Exact nonnegative e-mixture, conditional on fixed design and independent weeks."""
+    scale = max(costs)
+    if (
+        scale <= 0
+        or len(costs) != len(values)
+        or any(x < -c for x, c in zip(values, costs))
+    ):
+        raise ValueError("weekly downside bound")
+    fs = [Fraction(str(v)) for v in rule["betting_fractions"]]
+    return sum(prod(1 + f * int(x) / int(scale) for x in values) for f in fs) / len(fs)
 
 
 def decide(r, rule):
     """Independent of winners. Return audit class, trigger week, purchase side and cost."""
+    ticker = contracts(r, rule)[0]
     start = time(r["start"])
     if (
         not time(rule["first_scheduled_start_utc"])
@@ -72,15 +143,8 @@ def decide(r, rule):
         or time(r["published"]) > time(r["first_observed"])
     ):
         raise ValueError("unverified start")
-    names = sorted(r["tickers"])
-    if (
-        len(set(names)) != 2
-        or len(names) != 2
-        or not all(x.startswith(rule["series"] + "-") for x in names)
-    ):
-        raise ValueError("expect two distinct NBA team contracts")
-    ticker = names[0]
-    book = asof(r["decision"], ticker, sig)
+    first = time(r["first_observed"])
+    book = asof(r["decision"], ticker, sig, first)
     if book is None:
         raise ValueError("missing decision without audit reason")
     total = book.bid + book.ask
@@ -92,27 +156,34 @@ def decide(r, rule):
         return ("outside_band", *idle)
     yes = total < UNIT
     week = (int(sig) // 86400 + 3) // 7
-    q = asof(r.get("entry"), ticker, t)
+    q = asof(r.get("entry"), ticker, t, first)
     if q is None:
         return ("missing_entry", week, yes, 0)
     size = integer(r["entry"]["ask_size" if yes else "bid_size"])
     if size < rule["minimum_size_hundredths"]:
         return ("insufficient_size", week, yes, 0)
-    if time(r["fee_known"]) > t or not r["fee_source"]:
+    if (
+        time(r["fee_known"]) > t
+        or time(r["fee_effective"]) > t
+        or not r["fee_source"]
+        or r.get("fee_verified") is not True
+    ):
         raise ValueError("unverified fee terms")
     px = q.side(yes).ask
     debit = px + fee(px, integer(r["bps"], 0, 10000), integer(r["quantum"]))
     return ("entered", week, yes, debit)
 
 
-def evaluate(roster, outcomes, rule, now):
-    from scipy.stats import t
+def evaluate(roster, outcomes, rule, now, *, attested=False):
+    if rule != plan():
+        raise ValueError("unexpected protocol")
 
     if now < time(rule["end_exclusive_utc"]):
         raise ValueError("no interim analysis")
     if not roster or set(roster) != set(outcomes):
         raise ValueError("incomplete settlement join")
-    totals = defaultdict(lambda: [0, 0])
+    validate_roster(roster, rule)
+    totals = defaultdict(lambda: [0, 0, 0, 0])
     dispositions = Counter()
     paid = 0
     for fixture, r in roster.items():
@@ -124,13 +195,13 @@ def evaluate(roster, outcomes, rule, now):
             or time(label["final_at"]) > now
         ):
             raise ValueError("unresolved settlement")
+        if label.get("ticker") != min(r["tickers"]) or label.get("event") != r["event"]:
+            raise ValueError("settlement identity")
         dispositions[state] += 1
         if week is None:
             continue
         cash = 0
         if cost:
-            if label["ticker"] != min(r["tickers"]):
-                raise ValueError("wrong settlement contract")
             if time(label["final_at"]) <= time(r["entry"]["asof"]):
                 raise ValueError("label already known at entry")
             if ("refund_units" in label) == ("yes_units" in label):
@@ -144,10 +215,21 @@ def evaluate(roster, outcomes, rule, now):
         paid += cost
         totals[week][0] += 1
         totals[week][1] += cash
+        totals[week][2] += int(cost > 0)
+        totals[week][3] += cost
     n = sum(x[0] for x in totals.values())
     g = len(totals)
     coverage = (n + dispositions["outside_band"]) / len(roster)
+    entered = dispositions["entered"]
+    active = [x[2] for x in totals.values() if x[2]]
+    effective = entered**2 / sum(v * v for v in active) if active else 0
+    concentration = max(active) / entered if entered else 1
     audit = dict(
+        attested=attested,
+        entered=entered,
+        entered_weeks=len(active),
+        effective_weeks=effective,
+        max_entry_share=concentration,
         fixtures=len(roster),
         decision_coverage=coverage,
         triggers=n,
@@ -158,33 +240,67 @@ def evaluate(roster, outcomes, rule, now):
         status="inconclusive",
     )
     if (
-        n < rule["minimum_triggers"]
+        attested is not True
+        or entered < rule["minimum_entered"]
+        or len(active) < rule["minimum_entered_weeks"]
+        or effective < rule["minimum_effective_entered_weeks"]
+        or concentration > rule["maximum_week_entry_share"]
+        or n < rule["minimum_triggers"]
         or g < rule["minimum_utc_monday_weeks"]
         or coverage < rule["minimum_decision_coverage"]
     ):
         return audit
     net = sum(x[1] for x in totals.values())
     stress = net - rule["stress_units"] * dispositions["entered"]
-    se = (
-        sqrt(
-            g
-            / (g - 1)
-            * sum((p - count * net / n) ** 2 for count, p in totals.values())
-        )
-        / n
-    )
-    if not se:
-        return audit
-    p = float(t.sf(net / n / se, g - 1))
+    e = evidence([x[1] for x in totals.values()], [x[3] for x in totals.values()], rule)
+    p = min(Fraction(1), 1 / e) if e else Fraction(1)
     return dict(
         audit,
-        status="passes" if p < rule["alpha"] and stress > 0 else "does_not_pass",
+        status="passes"
+        if p < Fraction(str(rule["alpha"])) and stress > 0
+        else "does_not_pass",
         mean_c=net / (100 * n),
-        se_c=se / 100,
-        p_one_sided=p,
+        e_value=float(e),
+        p_one_sided=float(p),
         net_units=net,
         stress_units=stress,
     )
+
+
+def reconcile(raw, inventory, rule, now):
+    """A digest and explicit attestations are necessary, never self-authenticating."""
+    if (
+        inventory.get("sha256") != hashlib.sha256(raw).hexdigest()
+        or not inventory.get("source")
+        or inventory.get("protocol_sha256") != DIGEST
+        or not time(rule["end_exclusive_utc"]) <= time(inventory["sealed_at"]) <= now
+    ):
+        raise ValueError("unverified seal")
+    roster = keyed(json.loads(raw))
+    validate_roster(roster, rule)
+    independent = keyed(inventory["fixtures"])
+    if set(roster) != set(independent) or not roster:
+        raise ValueError("fixture coverage")
+    for k, r in roster.items():
+        other = independent[k]
+        if (
+            other["event"] != r["event"]
+            or time(other["start"]) != time(r["start"])
+            or contracts(other, rule) != contracts(r, rule)
+        ):
+            raise ValueError("independent roster disagreement")
+    attest = all(
+        inventory.get(k) is True
+        for k in (
+            "coverage_from_start",
+            "permitted_use",
+            "chronology_verified",
+            "no_interim_analysis",
+            "weekly_independence_supported",
+            "outcome_free_roster",
+        )
+    )
+    return roster, attest
 
 
 def keyed(rows):
@@ -209,18 +325,18 @@ def main():
         p.error("use a fresh private path outside this repository")
     source = args.roster.read_bytes()
     inventory = json.loads(args.reconciliation.read_text())
-    if (
-        inventory["sha256"] != hashlib.sha256(source).hexdigest()
-        or not inventory["source"]
-    ):
-        p.error("supply independently reconciled and frozen inputs")
-    roster = keyed(json.loads(source))
-    if sorted(roster) != sorted(inventory["fixture_ids"]):
-        p.error("fixture coverage mismatch")
+    roster, attest = reconcile(source, inventory, rule, now)
+    if not attest:
+        p.error("inconclusive: required provenance or model conditions unsupported")
     label_bytes = args.labels.read_bytes()
-    result = evaluate(roster, keyed(json.loads(label_bytes)), rule, now)
+    result = evaluate(
+        roster, keyed(json.loads(label_bytes)), rule, now, attested=attest
+    )
     result.update(
         roster_sha256=inventory["sha256"],
+        reconciliation_sha256=hashlib.sha256(
+            args.reconciliation.read_bytes()
+        ).hexdigest(),
         labels_sha256=hashlib.sha256(label_bytes).hexdigest(),
     )
     with args.out.open("x") as f:

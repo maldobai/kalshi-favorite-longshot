@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 
+from . import queue_check
 from .validation import check_paired, check_portfolios, check_screen
 
 TABLES = Path(__file__).resolve().parents[1] / "tables"
@@ -73,7 +74,7 @@ def fingerprints(study):
     same(audit["files"], raw["nfl_depth"]["files"])
     same(audit["files"], audit["closing_verified"])
     same(audit["games"], audit["matched"] + audit["without_pair"])
-    same(audit["games"] * 2, raw["nfl_trades"]["files"])
+    same(audit["games"] * 4, raw["nfl_trades"]["files"])
     same(study["source_checks"], study["paired_market_times"])
 
 
@@ -167,11 +168,27 @@ def verify(bootstrap=False):
     same(nb["net"], select(rows("selection"), group="KXNBAGAME")["all_net"])
     same(nb["n"], select(friction, group="NBA_band", side="underdog")["n"])
     base = TABLES.parent
-    for line in (base / "protocol/SHA256SUMS").read_text().splitlines():
+    for line in (
+        (base / "protocol/SHA256SUMS").read_text()
+        + (base / "protocol/amendment.sha256").read_text()
+    ).splitlines():
         h, path = line.split()
         if hashlib.sha256((base / path).read_bytes()).hexdigest() != h:
             raise ValueError("future plan changed")
     fingerprints(study)
+    queue_check.check(
+        rows,
+        select,
+        same,
+        *(
+            json.loads((TABLES / (x + ".json")).read_text())
+            for x in ["priority_audit", "bitcoin_audit", "rare"]
+        ),
+        bootstrap,
+    )
+    print(
+        "Matched queue horizons, clock counts, tagged-order checks and weekly exposure."
+    )
     print("Verified", len(weekly), "weekly aggregates and", m, "adjusted tests.")
     if bootstrap:
         print(

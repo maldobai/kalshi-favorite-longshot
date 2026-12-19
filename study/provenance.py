@@ -56,13 +56,14 @@ def family(path):
     raise ValueError("unclassified private input")
 
 
-def publish(private, out, inventory):
+def publish(private, out, inventory, additional):
     merge(private)
     groups = defaultdict(list)
     for filename, digest in _files.items():
         groups[family(Path(filename))].append(digest)
     groups["nfl_depth"] = [x["sha256"] for x in inventory]
     # Fixed-width, sorted ASCII digests preserve duplicates and ignore machine paths.
+    groups.update(additional)
     evidence = {
         k: dict(
             files=len(v),

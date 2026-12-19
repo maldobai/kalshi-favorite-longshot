@@ -107,16 +107,6 @@ def check_portfolios(rows, select, same):
         same(r["u_break_even_pct"], a)
         same(r["f_break_even_as_u_pct"], 100 - b)
         same(r["hit_pct"], u["win_pct"])
-    for r in rows("queue_bounds"):
-        if not (
-            0
-            <= int(r["unreconciled"])
-            <= int(r["possibly_positive_quantity"])
-            <= int(r["n"])
-            and 0 <= float(r["max_units"]) <= int(r["possibly_positive_quantity"])
-            and float(r["min_net"]) <= 0 <= float(r["max_net"])
-        ):
-            raise ValueError("invalid passive quantity bounds")
     for r in rows("settlement_bounds"):
         same(r["lower_payout_bound"], float(r["net_known"]) - float(r["payout_cap"]))
         same(r["upper_payout_bound"], float(r["net_known"]) + float(r["payout_cap"]))

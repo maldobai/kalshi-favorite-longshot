@@ -1,0 +1,12 @@
+{
+  "weeks": 12,
+  "estimate": 85.78571428571428,
+  "low": 81.12426035502958,
+  "high": 90.53254437869822,
+  "min_week": 72.14285714285715,
+  "max_week": 100.0,
+  "mirror_day_files": 191,
+  "mirror_messages": 76855723,
+  "mirror_closing_verified": 191,
+  "mirror_clock_backsteps": 0
+}

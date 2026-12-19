@@ -82,17 +82,19 @@ def queue_scenarios(prints, yes, limit, ahead, start, stop):
     )
 
 
-def capacity(ahead, at, below, removed):
-    """Upper quantity given FIFO, linked prints and all removals visible.
+def capacity(ahead, at, below, removed, *, persistent=False):
+    """Whole-window diagnostic. Default to uncertainty if a level might empty.
 
-    If the two feeds cannot be aligned (at > removed), leave the whole unit
-    unidentified. Below-limit prints receive separate credit.
+    Caller must supply proof of a persistent level before interpreting a
+    positive scalar cap. The path analysis uses priority_path instead.
     """
+    from .priority import print_cap
+
     if min(ahead, at, below, removed) < 0:
         raise ValueError("negative flow")
-    if at > removed:
+    if at > removed or below or not ahead or (removed >= ahead and not persistent):
         return UNIT, False
-    return min(UNIT, below + min(at, max(0, removed - ahead))), True
+    return print_cap(ahead, at, removed), True
 
 
 def cash_range(limit, payout, cap, bps):
@@ -127,7 +129,6 @@ def run(nfl, folder, main, out):
     orders = defaultdict(list)
     quality = Counter()
     sensitivity = Counter()
-    bounds = defaultdict(list)
     for m in ms:
         tk = m["ticker"]
         for lead in LEADS:
@@ -220,30 +221,8 @@ def run(nfl, folder, main, out):
                             capacity(other_ahead, at, below, released)
                             != capacity(ahead, at, below, released)
                         )
-                    # Align an exchange-time tape with the receipt-time book. Hold the
-                    # latter fixed and displace the entire tape window in either direction.
-                    for shift in (-250, 0, 250):
-                        _, same, lower, _ = queue_scenarios(
-                            trades,
-                            y,
-                            limit,
-                            ahead,
-                            (lag + shift) * 1000,
-                            (lag + shift) * 1000 + 60 * US,
-                        )
-                        cap, linked = capacity(ahead, same, lower, released)
-                        if marketable:
-                            cap = 0
-                        elif reset:
-                            cap = UNIT
-                            linked = False
-                        if shift == 0:
-                            quantities["depletion_cap"] = cap if linked else 0
-                        lo, hi = cash_range(limit, payout, cap, 175)
-                        lo0, hi0 = cash_range(limit, payout, cap, 0)
-                        bounds[lead, lag, shift, side].append(
-                            (int(not linked), int(cap > 0), cap, lo, hi, lo0, hi0)
-                        )
+                    # Legacy print-credit scenarios remain diagnostics only.
+                    # The separate priority replay checks the entire price path.
                     for mode, v in quantities.items():
                         filled = 0 if marketable or reset else v
                         paid = debit(limit, filled, 175)
@@ -329,26 +308,6 @@ def run(nfl, folder, main, out):
             )
         )
     write_csv(out / "nfl_queue.csv", flow)
-    envelope = []
-    for (lead, lag, shift, side), values in sorted(bounds.items()):
-        bad, possible, cap, lo, hi, lo0, hi0 = map(sum, zip(*values))
-        envelope.append(
-            dict(
-                lead=lead,
-                lag_ms=lag,
-                window_shift_ms=shift,
-                side=side,
-                n=len(values),
-                unreconciled=bad,
-                possibly_positive_quantity=possible,
-                max_units=cap / UNIT,
-                min_net=lo / UNIT,
-                max_net=hi / UNIT,
-                min_free=lo0 / UNIT,
-                max_free=hi0 / UNIT,
-            )
-        )
-    write_csv(out / "queue_bounds.csv", envelope)
     quality.update(
         files=len(info),
         messages=sum(int(r["rows"]) for r in info),

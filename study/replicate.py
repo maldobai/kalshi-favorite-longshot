@@ -24,7 +24,13 @@ def main():
     if not __debug__:
         parser.error("use Python with assertions enabled")
     roots = [Path(__file__).resolve().parents[1], ROOT]
-    for name in ("STUDY_NFL", "STUDY_BTC_TAPE", "STUDY_QUOTES"):
+    for name in (
+        "STUDY_NFL",
+        "STUDY_BTC_TAPE",
+        "STUDY_QUOTES",
+        "STUDY_BTC_BOOKS",
+        "STUDY_LOBSTER",
+    ):
         if os.environ.get(name):
             roots.append(Path(os.environ[name]).resolve())
     if any(out.is_relative_to(root) for root in roots):
