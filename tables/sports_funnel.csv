@@ -1,0 +1,11 @@
+series,catalog,missing_or_ambiguous_clock,outside_dates,not_a_pair,duplicate_fixture,scheduled_pairs,nonstandard_before_dedup,nonstandard_time_before_dedup,binary_roster,scalar_roster,both_no_roster,binary_time,scalar_time,both_no_time,second_pull,second_paired,overlap,exact,added_scalar,added_binary,added_both_no,missing_payout_cap_units
+KXNBAGAME,1915,87,3,0,0,1825,3,3,1822,3,0,1822,3,0,396,396,396,396,0,0,0,18700
+KXMLBGAME,4695,1012,5,0,0,3678,1,1,3677,1,0,3677,1,0,945,925,925,925,0,0,0,5300
+KXNHLGAME,2156,84,9,0,0,2063,0,0,2063,0,0,2063,0,0,0,0,0,0,0,0,0,0
+KXNFLGAME,591,2,1,0,0,588,7,6,581,7,0,581,6,0,479,477,476,476,1,0,0,25000
+KXNCAAFGAME,2581,27,2,0,1,2551,1,1,2550,1,0,2549,1,0,0,0,0,0,0,0,0,5200
+KXNCAAMBGAME,7328,6,26,1,12,7283,15,12,7269,14,0,7268,11,0,0,0,0,0,0,0,0,82100
+KXWNBAGAME,666,95,0,0,1,570,0,0,570,0,0,570,0,0,0,0,0,0,0,0,0,0
+KXNCAAWBGAME,6072,9,29,0,0,6034,23,16,6011,23,0,5976,16,0,0,0,0,0,0,0,0,126500
+KXATPMATCH,5281,125,37,0,0,5119,170,73,4949,169,1,4910,72,1,0,0,0,0,0,0,0,480300
+KXWTAMATCH,5268,124,35,0,0,5109,176,107,4933,175,1,4891,106,1,0,0,0,0,0,0,0,745500

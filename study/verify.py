@@ -41,7 +41,8 @@ def verify(out):
     coverage = json.loads((out / "coverage.json").read_text())
     uid = set()
     counted = Counter()
-    samples = {}
+    strata = set()
+    checks = defaultdict(lambda: defaultdict(list))
     totals = defaultdict(Counter)
     cut = {}
     for r in read(out / "pairs.csv"):
@@ -80,10 +81,20 @@ def verify(out):
                     k = (group, key, sam, label)
                     totals[k].update(n=1, wins=win, pnl=net, cost=cross + fee, fees=fee)
         assert sums == b - a
-        h = hashlib.sha256((r["ticker"] + key + sample).encode()).hexdigest()
-        sid = (series, key, sample)
-        if sid not in samples or h < samples[sid][0]:
-            samples[sid] = (h, r)
+        checks[series][r["ticker"]].append(
+            (
+                r["event"],
+                int(r["decision"]),
+                entry,
+                settle,
+                int(r["yes_won"]),
+                bq,
+                aq,
+                b,
+                a,
+            )
+        )
+        strata.add((series, key, sample))
     assert len(uid) == sum(
         t["paired"] for c in coverage.values() for t in c["times"].values()
     )
@@ -94,40 +105,34 @@ def verify(out):
         for e, later in [("early", "validation"), ("validation", "holdout")]:
             if (s, e) in cut and (s, later) in cut:
                 assert cut[s, e][1] < cut[s, later][0], s
-    # Deterministic stratified sample spanning folds, times and series.
-    for s in coverage:
-        pool = [r for (ser, k, t), (_, r) in samples.items() if ser == s]
-        wanted = {r["ticker"] for r in pool}
+    # Independent re-read for every paired row, including non-primary clocks.
+    compared = 0
+    for s, market_checks in checks.items():
         src = {}
         for glob in ("recent_*.json.gz", "archive_*.json.gz"):
-            for p in (DATA / s).glob(glob):
+            for p in sorted((DATA / s).glob(glob)):
                 for m in load(p)["markets"]:
-                    if m["ticker"] in wanted:
+                    if m["ticker"] in market_checks:
                         src[m["ticker"]] = m
-        for r in pool:
-            m = src[r["ticker"]]
-            assert (
-                int(r["yes_won"])
-                == int(m["result"] == "yes")
-                == int(D(m["settlement_value_dollars"]))
-            )
-            assert (
-                epoch(m["open_time"])
-                < int(r["decision"])
-                < int(r["entry"])
-                < epoch(m["close_time"])
-            )
-            assert int(r["settled"]) == epoch(m["settlement_ts"])
-            source = load(DATA / s / "quotes" / (r["ticker"] + ".json.gz"))
-            for name, field in [("signal", "decision"), ("entry", "entry")]:
-                bar = next(
-                    b for b in source["bars"] if b["end_period_ts"] == int(r[field])
-                )
-                for x in ("bid", "ask"):
-                    q = bar["yes_" + x]
-                    assert D(q.get("close_dollars") or q["close"]) * U == int(
-                        r[name + "_" + x]
-                    )
+        for ticker, matches in market_checks.items():
+            m = src[ticker]
+            original = load(DATA / s / "quotes" / (ticker + ".json.gz"))
+            assert original["ticker"] == ticker and original["found"]
+            by_time = {b["end_period_ts"]: b for b in original["bars"]}
+            assert len(by_time) == len(original["bars"])
+            for event, t, entry, settle, y, sb, sa, eb, ea in matches:
+                assert m["event_ticker"] == event
+                assert m["result"] in ("yes", "no") and y == int(
+                    m["result"] == "yes"
+                ) == D(m["settlement_value_dollars"])
+                assert epoch(m["open_time"]) < t < entry < epoch(m["close_time"])
+                assert settle == epoch(m["settlement_ts"])
+                for clock, bid, ask in ((t, sb, sa), (entry, eb, ea)):
+                    for side, v in [("bid", bid), ("ask", ask)]:
+                        level = by_time[clock]["yes_" + side]
+                        assert D(level.get("close_dollars") or level["close"]) * U == v
+                compared += 1
+    assert compared == len(uid)
     seen = set()
     for r in read(out / "summary.csv"):
         k = (r["group"], r["time"], r["sample"], r["side"])
@@ -146,7 +151,8 @@ def verify(out):
     report = dict(
         series=len(coverage),
         paired_market_times=len(uid),
-        settlement_and_quote_samples=len(samples),
+        checked_pair_rows=compared,
+        source_strata=len(strata),
         summary_rows=len(seen),
         tests=len(screens),
         passed=sum(int(r["passes"]) for r in screens),
@@ -158,6 +164,8 @@ def verify(out):
                 out / "coverage.json",
                 out / "summary.csv",
                 out / "screens.csv",
+                out / "robustness.csv",
+                out / "settlement_checks.json",
             ]
         },
     )

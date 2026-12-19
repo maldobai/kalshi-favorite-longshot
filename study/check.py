@@ -7,6 +7,8 @@ import json
 import math
 from pathlib import Path
 
+from .validation import check_paired, check_portfolios, check_screen
+
 TABLES = Path(__file__).resolve().parents[1] / "tables"
 CLOCKS = {
     "Sports": "pre30",
@@ -49,8 +51,36 @@ def resample(profits, counts, tag):
     return np.quantile(values, [0.025, 0.975])
 
 
+def fingerprints(study):
+    index = study["aggregate_sha256"]
+    names = {
+        p.name
+        for p in TABLES.iterdir()
+        if p.suffix in (".csv", ".json") and p.name != "study.json"
+    }
+    if not index or names != set(index):
+        raise ValueError("unexpected table inventory")
+    for name, h in index.items():
+        if hashlib.sha256((TABLES / name).read_bytes()).hexdigest() != h:
+            raise ValueError("aggregate changed: " + name)
+    raw = json.loads((TABLES / "inputs.json").read_text())
+    design = hashlib.sha256(
+        (TABLES.parent / "docs/original-design.md").read_bytes()
+    ).hexdigest()
+    if hashlib.sha256(design.encode("ascii")).hexdigest() != raw["design"]["sha256"]:
+        raise ValueError("historical design changed")
+    audit = json.loads((TABLES / "nfl_audit.json").read_text())
+    same(audit["files"], raw["nfl_depth"]["files"])
+    same(audit["files"], audit["closing_verified"])
+    same(audit["games"], audit["matched"] + audit["without_pair"])
+    same(audit["games"] * 2, raw["nfl_trades"]["files"])
+    same(study["source_checks"], study["paired_market_times"])
+
+
 def verify(bootstrap=False):
     study = json.loads((TABLES / "study.json").read_text())
+    check_portfolios(rows, select, same)
+    check_screen(rows, same, study, bootstrap)
     families = rows("families")
     weekly = rows("weekly")
     series = rows("series")
@@ -71,6 +101,7 @@ def verify(bootstrap=False):
         subset = sorted(
             (r for r in weekly if r["family"] == f), key=lambda x: int(x["period"])
         )
+        check_paired(subset, rows("paired"), f, select, same, bootstrap)
         counts = [int(r["n"]) for r in subset]
         same(sum(counts), cut["paired"])
         for label, tag in [("favorite", "f"), ("underdog", "u")]:
@@ -135,9 +166,17 @@ def verify(bootstrap=False):
     nb = select(rows("nba"), sample="main", lead="30", leg="0")
     same(nb["net"], select(rows("selection"), group="KXNBAGAME")["all_net"])
     same(nb["n"], select(friction, group="NBA_band", side="underdog")["n"])
+    base = TABLES.parent
+    for line in (base / "protocol/SHA256SUMS").read_text().splitlines():
+        h, path = line.split()
+        if hashlib.sha256((base / path).read_bytes()).hexdigest() != h:
+            raise ValueError("future plan changed")
+    fingerprints(study)
     print("Verified", len(weekly), "weekly aggregates and", m, "adjusted tests.")
     if bootstrap:
-        print("All eight primary 95% bootstrap intervals match.")
+        print(
+            "All eight primary intervals and paired weekly and fortnightly bootstraps match."
+        )
 
 
 if __name__ == "__main__":
@@ -145,6 +184,6 @@ if __name__ == "__main__":
     p.add_argument(
         "--bootstrap",
         action="store_true",
-        help="Recompute the primary percentile intervals with NumPy",
+        help="Recompute paired intervals and screening tests with NumPy and SciPy",
     )
     verify(p.parse_args().bootstrap)

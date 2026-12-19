@@ -9,7 +9,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FuncFormatter
 
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / "paper/figures"
@@ -56,64 +55,14 @@ def fmt(x):
     return f"{x:+.2f}".replace("-", "−")
 
 
-def save(fig, name, alt=False):
+def save(fig, name):
     OUT.mkdir(exist_ok=True, parents=True)
     fig.savefig(
         OUT / (name + ".pdf"),
         dpi=220,
         metadata={"CreationDate": DATE, "ModDate": DATE, "Creator": "Matplotlib"},
     )
-    if alt:
-        fig.savefig(OUT / (name + ".png"), dpi=225, facecolor="white")
     plt.close(fig)
-
-
-def calibration():
-    r = one(get("frictions"), group="Sports", side="underdog")
-    vals = [
-        float(r["edge_mid_c"]),
-        float(r["gross_pnl"]) * 100 / int(r["n"]),
-        float(r["net_c"]),
-    ]
-    fig = plt.figure(figsize=(6.38, 1.64))
-    ax = fig.add_axes([0.31, 0.175, 0.68, 0.78])
-    ax.set_xlim(-2.08, 1.28)
-    ax.set_ylim(-0.49, 2.5)
-    ax.axvline(0, c=INK, lw=0.75)
-    ax.set_xticks([-1.5, -1, -0.5, 0, 0.5, 1])
-    ax.tick_params(axis="x", labelsize=8, pad=4)
-    ax.xaxis.set_major_formatter(
-        FuncFormatter(lambda x, p: (f"{x:g}" + "¢").replace("-", "−"))
-    )
-    ax.set_yticks([])
-    for y, val, name in zip(
-        (2, 1, 0),
-        vals,
-        ["At the midpoint", "At the ask, no fees", "At the ask, with fees"],
-    ):
-        color = "0.42" if val > 0 else DARK
-        ax.barh([y], [val], height=0.46, color=color, zorder=3)
-        ax.text(
-            -0.04,
-            y,
-            name,
-            ha="right",
-            va="center",
-            transform=ax.get_yaxis_transform(),
-            color=INK,
-            fontsize=9.2,
-        )
-        ax.text(
-            val + (0.04 if val > 0 else -0.04),
-            y,
-            fmt(val) + "¢",
-            fontsize=9,
-            color=INK,
-            weight="normal",
-            ha="left" if val > 0 else "right",
-            va="center",
-        )
-    save(fig, "margin", True)
 
 
 def families():
@@ -155,7 +104,7 @@ def families():
         ax.xaxis.grid(True, c=GRID, lw=0.6)
         ax.axvline(0, color=GREY, lw=0.87)
         ax.set_title(
-            ["(a) Full sample", "(b) Final dates"][i],
+            ["(a) Full sample", "(b) Late dates by series"][i],
             fontsize=8.9,
             weight="normal",
             pad=6,
@@ -216,7 +165,7 @@ def families():
                     transform=ax.get_yaxis_transform(),
                     fontsize=8.5,
                 )
-    save(fig, "families", True)
+    save(fig, "families")
 
 
 def bands():
@@ -286,79 +235,47 @@ def bands():
     save(fig, "bands")
 
 
-def evidence():
-    rows = get("passive")
-    fig = plt.figure(figsize=(6.38, 3.13))
-    ax = fig.add_axes([0.288, 0.117, 0.496, 0.744])
-    ax.set_xlim(0, 100)
-    ax.set_ylim(-0.52, 4.55)
-    ax.xaxis.grid(True, c=GRID, lw=0.6)
-    ax.set_yticks([])
-    ax.set_xticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"], fontsize=8)
-    fig.text(0.008, 0.93, "Underdog bids", weight="normal", fontsize=9.3)
-    for x, name in [(0.797, "Through"), (0.92, "Touch")]:
-        fig.text(x, 0.93, name, fontsize=8.1, color=GREY)
-    for i, (g, label) in enumerate(
+def frontier():
+    rows = get("frontier")
+    fig = plt.figure(figsize=(6.38, 2.7))
+    for j, (group, side, title, limits, ticks) in enumerate(
         [
-            ("Sports_pre30", "Sports (−30 min)"),
-            ("Sports_pre5", "Sports (−5 min)"),
-            ("Sports_post45", "Sports (+45 min)"),
-            ("NBA_band", "Near-even NBA games"),
-            ("BTC", "Bitcoin (10 s)"),
+            (
+                "NBA_band",
+                "underdog",
+                "(a) NBA underdogs",
+                (-38, 49),
+                [-30, -15, 0, 15, 30, 45],
+            ),
+            (
+                "BTC",
+                "favorite",
+                "(b) Bitcoin favorites",
+                (-2.3, 11.1),
+                [-2, 0, 2, 4, 6, 8, 10],
+            ),
         ]
     ):
-        y = 4 - i
-        r = one(rows, group=g, side="underdog")
-        n = int(r["signals"])
-        vals = [int(r[k]) for k in ("through", "touch_only")]
-        vals.append(n - sum(vals))
-        left = 0
-        for j, v in enumerate(vals):
-            ax.barh(
-                y,
-                100 * v / n,
-                color=[DARK, "0.52", "0.88"][j],
-                height=0.50,
-                left=left,
-            )
-            left += 100 * v / n
-        ax.text(
-            -0.039,
-            y,
-            label,
-            ha="right",
-            va="center",
-            transform=ax.get_yaxis_transform(),
-            fontsize=8.8,
-        )
-        for x, v, c in [(1.113, vals[0], DARK), (1.319, vals[1], INK)]:
-            ax.text(
-                x,
-                y,
-                str(v),
-                ha="center",
-                va="center",
-                transform=ax.get_yaxis_transform(),
-                color=c,
-                weight="normal",
-                fontsize=9,
-            )
-    fig.legend(
-        handles=[
-            plt.Rectangle((0, 0), 1, 1, color=x, ec="none")
-            for x in (DARK, "0.52", "0.88")
-        ],
-        labels=["Through", "Touch only", "Other"],
-        ncol=3,
-        frameon=False,
-        loc="upper center",
-        bbox_to_anchor=(0.521, 1.007),
-        fontsize=8.3,
-        handlelength=1,
-        handletextpad=0.4,
-        columnspacing=1,
+        sub = [x for x in rows if x["group"] == group and x["side"] == side]
+        x = [int(z["pct"]) for z in sub]
+        low = [float(z["min_net"]) for z in sub]
+        high = [float(z["max_net"]) for z in sub]
+        ax = fig.add_axes([0.084 + 0.491 * j, 0.254, 0.403, 0.603])
+        ax.set_ylim(*limits)
+        ax.set_xlim(-2, 102)
+        ax.set_yticks(ticks)
+        ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_title(title, loc="left", fontsize=9.6, pad=6)
+        ax.tick_params(labelsize=8, pad=3)
+        ax.grid(axis="y", lw=0.5, color=GRID)
+        ax.fill_between(x, low, high, color=".88", zorder=1)
+        ax.axhline(0, c="0.23", lw=0.8, ls=(0, (3, 2)), zorder=2)
+        ax.plot(x, low, marker="o", color=INK, ms=3, lw=1.0, zorder=3)
+        ax.plot(x, high, marker="o", mfc="white", color=INK, ms=3, lw=1.0, zorder=3)
+    fig.text(
+        0.5, 0.044, "Share of touch-only orders credited (%)", ha="center", fontsize=9
     )
-    save(fig, "evidence")
+    save(fig, "frontier")
 
 
 def timing():
@@ -401,5 +318,5 @@ def timing():
 
 
 if __name__ == "__main__":
-    for fn in [calibration, families, bands, evidence, timing]:
+    for fn in [families, bands, frontier, timing]:
         fn()

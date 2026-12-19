@@ -1,4 +1,4 @@
-"""Construct the sampling frame from exchange clocks, without using price or win data."""
+"""Reconstruct event clocks and apply the original ex-post binary restrictions."""
 
 import datetime as dt
 import re

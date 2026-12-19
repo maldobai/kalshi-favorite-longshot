@@ -1,66 +1,35 @@
-# Favorites, Underdogs and Trading Costs
+# Favorites, Underdogs, and Trading Costs
 
-**Mohammed Aldobai** · Working paper · December 2026
+**Mohammed Aldobai** · Working paper · December 19, 2026
 
-[Read the paper](paper/favorites-and-underdogs.pdf) · [Inspect the 27 series](tables/series.csv) · [Review the limit-order test](docs/execution.md) · [Reproduce the analysis](docs/replication.md)
+[Manuscript](paper/favorites-and-underdogs.pdf) · [Results by series](tables/series.csv) · [Limit orders](docs/execution.md) · [Replication](docs/replication.md) · [Data and permissions](RIGHTS.md)
 
-Sports underdogs won 32.96% of 22,111 games. Their average midpoint implied 32.17%. Paying the quoted ask and fees raised break-even to 34.54%. Can a buyer capture the difference by waiting at the bid?
+What does an underdog's win frequency tell a buyer who has to pay the ask? I compare one-contract purchases on both sides of the same 64,993 binary contracts. Each direction is a separate simulated portfolio. Returns divide net cash by cumulative purchase cost including modeled fees.
 
-## Results
-
-Two separate portfolios take opposite sides of the same 64,993 binary contracts. The main simulation buys one unit at the next minute’s quoted ask and holds to settlement. Returns divide net profit by cumulative purchase cost including modeled fees. These are historical simulations.
-
-| Market and decision | Contracts | Favorite | Underdog | Underdog at the same ask with fees waived |
+| Decision | Pairs | Favorite | Underdog | Underdog at the same ask without fees |
 |---|---:|---:|---:|---:|
-| Sports, 30 minutes before listed start | 22,111 | −4.48% | −4.57% | +0.27% |
+| Sports, 30 minutes before archived start | 22,111 | −4.48% | −4.57% | +0.27% |
 | Crypto, minute 5 of 15 | 26,946 | −3.13% | −4.02% | +0.07% |
 | Temperature, 10 a.m. local | 11,980 | −2.33% | −14.37% | −9.24% |
 | Equity indices, 1 p.m. Eastern | 3,956 | −3.23% | −14.41% | −10.25% |
 
-The blanket underdog rule lost after fees in every series. Austin temperature favorites gained 0.12%, which disappeared under an extra cent of execution cost. The data span July 2025 to December 2026, with shorter windows for some markets. Multiple contracts can share a settlement event. [Coverage and exclusions](tables/coverage.csv) · [All aggregate returns](tables/families.csv)
+## Findings
 
-**The NBA finding is exploratory.** Underdogs with a decision midpoint strictly above 45¢ and below 50¢ earned 14.38% in 237 games. That group failed correction for 1,970 comparisons. Removing every fee at the ask produced a different result from waiting for a resting order to trade. Only six proposed underdog bids had strict trade-through evidence, and another 152 had a touch only. Assigning the six bids a full execution earned $0.17 in total under modeled maker fees. Actual queue priority is unknown. [Selection results](tables/selection.csv) · [Execution scenarios](tables/passive.csv)
+- **Portfolio ranking depends on the denominator.** Sports underdogs won 32.96% of the time. They needed 32.18% to match favorite profit per unit, 32.98% to match return on spend, and 34.54% to break even. They lost 1.56 cents less per contract. The paired 95% interval for their return difference spans −2.57 to +2.38 percentage points. [Thresholds](tables/thresholds.csv) · [Paired estimates](tables/paired.csv)
+- **Quote matching misses selection.** All 198 overlapping games in a depth check matched both prices at both clocks. Adding 27 omitted games moved the underdog win rate less midpoint from +1.17 to −0.72 percentage points. This finding concerns 21 dates. [Coverage audit](tables/depth_selection.csv) · [Missing-entry bounds](tables/coverage_bounds.csv)
+- **A trade at a bid reveals little about a new order.** In 168 football games, opposing trades reached 148 underdog bids in the 15-minute experiment. With aligned clocks and displayed priority, at most two could receive quantity. Results vary with assumed clock alignment. [Queue scenarios](tables/nfl_queue.csv) · [Bounds](tables/queue_bounds.csv)
+- **No rule passed the historical search.** Near-even NBA underdogs returned +14.38% across 237 games. The last 81 returned +21.70%, with a one-sided p-value of 0.0113 and Holm-adjusted p-value of 1.00 across 1,970 tests. The [future protocol](protocol/README.md) has no results. [Selection](tables/selection.csv) · [Search](tables/search.csv)
 
-## Check the results without raw data
+## Reproduction
 
-The standard-library checks require Python 3.12 or newer. Run these commands from the repository root. They make no network requests.
+The fast check uses the Python standard library. The full verification and paper build use the [pinned environment](requirements.txt) with Python 3.12 and Tectonic. Run from the repository root.
 
 ```sh
 python3 -m study.check
-python3 -m engine.example
-python3 -m unittest discover -s tests -p test_engine.py
+make verify
+make paper
 ```
 
-The first command reconstructs the primary returns from 172 family-week aggregates and checks the Holm adjustment. The example uses entirely synthetic prices. The analysis contains no account connections or order submission.
+The [guide](docs/replication.md) distinguishes aggregate verification from a complete offline replay of authorized files. [Input definitions](docs/data.md) describe the December vintage. The repository contains no source-market files, private ledgers, credentials, collection client, or order-routing code.
 
-For interval replication, all tests and figure generation, use a Python 3.12 virtual environment with the tested dependencies.
-
-```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-make verify PYTHON=python
-make paper PYTHON=python
-```
-
-The compiled PDF and LaTeX source are included. `make paper` uses the [build scripts](scripts/) to regenerate the five figures and eight tables from the aggregate CSVs, then runs Tectonic. See the [replication guide](docs/replication.md) for the separate steps that require authorized market data.
-
-## Repository guide
-
-| Location | Contents |
-|---|---|
-| [Paper](paper/favorites-and-underdogs.tex) | Editable LaTeX manuscript |
-| [Engine](engine/) | Generic integer fee arithmetic, quote conversion and passive-order evidence |
-| [Study](study/) | Offline sampling, paired scoring, calendar resampling, multiplicity and execution checks |
-| [Tables](tables/) | Aggregate estimates, weekly sums, sensitivity analyses and search diagnostics |
-| [Tests](tests/) | Synthetic edge cases and accounting checks |
-| [Design](docs/original-design.md) | Original design record for the paired study |
-| [Data dictionary](docs/data.md) | Source definitions, required inputs, clocks and limitations |
-
-## Citation and use
-
-Aldobai, Mohammed. 2026. *Favorites, Underdogs and Trading Costs: A Paired Study of Prices and Limit Orders on Kalshi*. Working paper, version 1.0. [Citation metadata](CITATION.cff)
-
-The author proposed the question. OpenAI Codex assisted with the implementation, numerical checks, interpretation, drafting and typesetting. This working paper has not been peer reviewed. No live trades were placed.
-
-The original market archives, trade IDs, individual observations, credentials and account data are excluded. This draft does not confer permission to redistribute third-party data. See [rights and release status](RIGHTS.md).
+This private draft is for author review. Permission for research use and public disclosure is pending. The work has not been peer reviewed.

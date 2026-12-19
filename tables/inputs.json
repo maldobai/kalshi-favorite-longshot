@@ -1,0 +1,54 @@
+{
+  "bitcoin_trades": {
+    "files": 201,
+    "sha256": "31626f0b3f0d7833daa4ae2bc2697502eab0ec501233a1df89bd14b21370f9ba"
+  },
+  "catalog": {
+    "files": 707,
+    "sha256": "89300cb11e02f0283c9c64d81dc9452bdb1002638d076f38636f769b2aa10ca5"
+  },
+  "design": {
+    "files": 1,
+    "sha256": "c503159ec65b06d4aba9b73554324497c9a9895662ff31509da1c0bba2032db8"
+  },
+  "nba_dual_quotes": {
+    "files": 3816,
+    "sha256": "ad63c26c7adf3b9b1480aaf47f70d2b590d67a961a794ed9c33aab101d24018c"
+  },
+  "nba_extra_schedule": {
+    "files": 3,
+    "sha256": "c7f217cdab531bf2cd1582554e1bfde5b9087a8f253209a5d7acce192d0bacbf"
+  },
+  "nfl_depth": {
+    "files": 191,
+    "sha256": "c902c27fc0460339f2306e455a4e467ebe9686b906aa391139adde581b5d20dc"
+  },
+  "nfl_top_validation": {
+    "files": 1,
+    "sha256": "848384b31014d626fb9ec8e149e4692712eb73ff7f6e2431c98f83b81491c675"
+  },
+  "nfl_trades": {
+    "files": 336,
+    "sha256": "b734d81ebdfbb854fdc6111f2134ea516f923d39ce033781bc6f5e9063643310"
+  },
+  "primary_quotes": {
+    "files": 105779,
+    "sha256": "7099d991d5ef68d8807d49528b7df1489232d6467c844af64a567ab23e9ef54d"
+  },
+  "secondary_quotes": {
+    "files": 1820,
+    "sha256": "d8962c1afa1b9e2909e5ce9d76a645580d5bdd7079249517eb72d3582333f727"
+  },
+  "sports_bbo": {
+    "files": 280,
+    "sha256": "f6effc19ec63835477ebbab862e6a473dc5477b85da3c4e6aa6dbac221603def"
+  },
+  "sports_bbo_index": {
+    "files": 1,
+    "sha256": "1f4df950ccf0e769fb18429774eaa188269e8a2ef5ac784d431866967fde2260"
+  },
+  "sports_trades": {
+    "files": 909,
+    "sha256": "2c0974e1ee5d83266f051efac5388e58e20ccc0cd74151290e2acab8bcfa91bb"
+  }
+}

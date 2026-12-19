@@ -1,0 +1,6 @@
+group,earlier,late,late_before_last_prior_settlement,common_cutoff,before,purged,after,full_n,decision_zero_volume,direction_changes
+Sports,15360,6722,2785,2026-10-22T00:00:00Z,18691,11,3409,22111,8279,10
+Weather,8754,3226,1318,2026-10-22T00:00:00Z,10864,20,1096,11980,7511,77
+Crypto,18434,8512,0,2026-10-22T00:00:00Z,0,0,26946,26946,0,3404
+Equity,2799,1157,0,2026-10-22T00:00:00Z,0,0,3956,3956,3846,66
+NBA_band,156,81,0,2026-10-22T00:00:00Z,175,2,60,237,6,1

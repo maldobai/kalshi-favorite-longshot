@@ -15,7 +15,8 @@ figures:
 paper: figures
 	cd paper && tectonic -X compile --untrusted favorites-and-underdogs.tex
 reproduce:
-	@test -n "$(STUDY_ARCHIVE)" && test -n "$(STUDY_BTC_TAPE)" && test -n "$(STUDY_WORK)" || (echo "See docs/replication.md for the three input paths" && exit 1)
+	@test -n "$(STUDY_ARCHIVE)" && test -n "$(STUDY_BTC_TAPE)" && test -n "$(STUDY_NFL)" && test -n "$(STUDY_QUOTES)" && test -n "$(STUDY_WORK)" || (echo "See docs/replication.md for required input paths" && exit 1)
 	$(PYTHON) -m study.replicate --out "$(STUDY_WORK)/main"
-	$(PYTHON) -m study.tables --private "$(STUDY_WORK)/main" --out "$(STUDY_WORK)/tables"
+	$(PYTHON) -m study.level2 --out "$(STUDY_WORK)/depth"
+	$(PYTHON) -m study.tables --depth "$(STUDY_WORK)/depth" --private "$(STUDY_WORK)/main" --out "$(STUDY_WORK)/tables"
 	diff -rq tables "$(STUDY_WORK)/tables"

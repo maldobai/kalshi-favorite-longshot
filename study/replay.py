@@ -247,6 +247,8 @@ def run_series(series, require_complete=True):
             ):
                 cnt["decisions"] += 1
                 fy = sum(signal) > UNIT
+                cnt["u_signal_mid_twice"] += UNIT - abs(sum(signal) - UNIT)
+                cnt["u_signal_wins"] += int(fy != bool(m["yes"]))
                 for side, y in [("f", fy), ("u", not fy)]:
                     ip = signal[1] if y else UNIT - signal[0]
                     icost = ip + charge(

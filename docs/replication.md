@@ -1,39 +1,50 @@
-# Replication guide
+# Reproducing the study
 
-The primary design compares two simulated portfolios on a shared sample. The repository has three verification levels. A successful arithmetic check cannot establish that an old order would have filled.
+This package has two input levels. The included aggregates suffice for the arithmetic, the main statistical comparisons and a complete typeset build. Historical re-estimation requires authorized records held separately. No account is needed to run the code. There is no network client for market data.
 
-## 1. Check the included evidence
+## Environment
 
-From the root, `python3 -m study.check` requires only the Python standard library. The checker sums counts, settlement wins, entry costs and fees in [weekly.csv](../tables/weekly.csv). It compares results with the 27 individual series, verifies the price decomposition and recalculates adjusted p-values. It also reconciles passive counts and cash, including zero-trade cases.
-
-The example in `python3 -m engine.example` is synthetic. It intentionally has no market metadata, account access or real transaction history.
-
-## 2. Rebuild intervals, figures and manuscript
-
-The tested reference environment is CPython 3.12.2, NumPy 1.26.4, SciPy 1.13.1, Matplotlib 3.9.2 and Tectonic 0.17.0. The main analysis also matched under CPython 3.14.3, NumPy 2.5.1 and SciPy 1.18.0. An initial Tectonic build may retrieve standard TeX packages and fonts. No market-data download is needed to rebuild the paper.
+Reference system: CPython 3.12.2, NumPy 1.26.4, SciPy 1.13.1, Matplotlib 3.9.2, PyArrow 14.0.2, Tectonic 0.17.0. Use an English month-name locale and an IANA time-zone database. PyArrow is needed only for historical depth. Tectonic may download its standard TeX packages on the first build.
 
 ```sh
-make verify
-make paper
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+make verify PYTHON=python
+make paper PYTHON=python
 ```
 
-The output is [the PDF](../paper/favorites-and-underdogs.pdf). The TeX table inputs and vector plots are generated from CSVs. Rebuilding the PDF on different systems can change fonts, metadata, bytes and line breaks. Compare the computed numbers and page content. Narrative text describes this vintage and is not a generic report generator.
+The paper build regenerates all table bodies, central estimates and vector figures. The tracked [PDF](../paper/favorites-and-underdogs.pdf) is the author review copy. Font and PDF metadata can vary by system. The text describes this specific sample. Rewriting the narrative for a new sample requires separate review.
 
-Each of the eight full-sample confidence intervals can be reconstructed from the 172 primary family-week rows. Resample whole weeks with replacement, preserving their contract counts. Divide total net cash in a draw by the number of contracts in that draw. The interval uses the 2.5th and 97.5th percentiles of 10,000 replicates. The reproducible seed is the first four bytes of the SHA-256 digest of the scenario name interpreted as a big-endian integer. The two sides share a seed.
+## What can be verified from aggregates?
 
-The full selection procedure applies a one-sided cluster-score test to the final period of each candidate and uses Holm’s adjustment across 1,970 overlapping cells. The public search table contains rounded p-values. It supports checking the adjustment, not reconstructing every price-conditioned hypothesis from scratch.
+- `python3 -m study.check` uses only the standard library. It reconciles series-level and pooled returns, thresholds, sample counts, reported selections, missingness bounds, and passive-order arithmetic. It recalculates Holm adjustments from the stored raw p-values.
+- `make verify` runs the synthetic tests and the numerical checker. It independently recomputes eight primary marginal intervals, the joint comparisons on both sides, the weekly and both fortnight alignments, profit tests, calibration tests and screening decisions. Tests include deliberate changes to Austin, NBA and selection results.
+- `python3 -m engine.example` runs a synthetic order example without reading any historical prices.
 
-## 3. Re-estimate from an authorized local snapshot
+The 172 rows of [weekly.csv](../tables/weekly.csv) give within-family counts, wins, twice the sum of underdog midpoints, asks and fees. Integer fields ending in `_units` use 10,000 units per dollar. With UTC day index d since 1970-01-01, week w is floor((d+3)/7). The two fortnight indices are floor(w/2) and floor((w+1)/2). All bootstrap draws use the same blocks for both sides. A repeated week contributes all its amounts and its entire count each time.
 
-The two input roots described in [data.md](data.md) are not bundled. An authorized user with compatible cached files can reproduce the analysis offline. Use absolute paths, and choose a new private working directory outside both the repository and the archive. No credentials are read. The command will write event-level intermediate files only to the private workspace.
+Full-family seeds are the first four SHA-256 bytes of `All {Family}.{timing}.all.all`, interpreted as a big-endian unsigned integer. The original NBA late seed uses `KXNBAGAME.pre30.fav50-55.holdout`. The supplementary calculations in intervals.csv use a separate seed of 316. For 10,000 draws, sample the number of occupied blocks with replacement using NumPy default_rng and int32 indices. Recompute each ratio of totals. Use linear quantiles at 0.025 and 0.975. Small differences in floating-point library versions can affect the last digits.
+
+For each of the 1,970 [search rows](../tables/search.csv), n is late contract count, G is occupied blocks, P is total late profit in integer units and P_b is block profit. With n_b contracts per block, the saved integer `score_ss` equals the sum of (n P_b − n_b P)². The cluster-score standard error for the mean in those units is sqrt(G × score_ss / (G−1)) / n². Compute the upper Student-t tail of (P/n)/SE with G−1 degrees of freedom. Blank score fields denote a conservative p-value of one under the sparse-data rule. Use arbitrary-precision integers when reading these sums. The package has 1,630 scored and 340 default comparisons.
+
+The checker regenerates final decisions from the supplied component flags. It cannot reconstruct omitted raw observations, the component flags themselves, every conditional subset's bootstrap, or original data availability from aggregates. Integrity hashes detect accidental changes to the reviewed files. They cannot certify the historical feed.
+
+## Full offline replay
+
+Read the [source contract](data.md) and [rights note](../RIGHTS.md) first. Choose four existing input roots and a new working directory outside this repository and all source roots. The work directory will contain sensitive local identifiers and absolute paths. Keep it private.
 
 ```sh
 export STUDY_ARCHIVE=/path/to/main-snapshot
 export STUDY_BTC_TAPE=/path/to/bitcoin-tape
+export STUDY_QUOTES=/path/to/second-quote-snapshot
+export STUDY_NFL=/path/to/football-files
 export STUDY_WORK=/path/to/new-private-work
-make reproduce
+make reproduce PYTHON=python
 ```
 
-The pipeline runs a fresh market-by-market replay, recomputes all screens, independently reconciles the ledger in decimal arithmetic, samples 174 source records and checks the weather and index settlement families. It then derives the public tables inside the private workspace and compares them with the bundled versions. Any data mismatch or changed universe requires investigation. The downloader, local signer and account tools are deliberately excluded.
+1. `study.replicate` rebuilds the complete paired ledger, date splits, screens and robustness cases. A separate decimal pass checks every row against its stored source quotes, market identity, opening and closing times, settlement timestamp, payout and fee arithmetic. Weather brackets, index ranges and thresholds receive additional checks.
+2. `study.level2` replays 76,625,744 messages for 168 football games. It checks each closing snapshot, writes private checkpoints, and hashes the source files. A fresh work directory forces a full replay.
+3. `study.tables` rebuilds aggregate tables, including matched missingness comparisons, paired intervals, order scenarios, allocation bounds, the second recorder and source receipts. `diff -rq` compares every resulting aggregate with the repository version. A missing file or a mismatch requires investigation.
 
-The original study used 64,993 primary pairs and 147,344 pairs across all times. See [study.json](../tables/study.json) for the canonical private-ledger fingerprint. File bytes depend on the row order, CSV dialect and exact source vintage. Ordered aggregate tables provide a second check. The original design was recorded locally, without external preregistration. The limit experiment followed the first round of results.
+For this vintage, the expected counts are 64,993 primary pairs, 147,344 paired contract-times, 27 series, and zero surviving rules. See [study.json](../tables/study.json) for the ledger digest. The [original design](original-design.md) is preserved as written. The [revision design](revision-design.md) records retrospective checks. The [future NBA plan](../protocol/README.md) uses different dates and no historical observations. Its [scorer](prospective.md) does not participate in the retrospective replay.

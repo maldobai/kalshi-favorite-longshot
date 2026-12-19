@@ -10,7 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import limits, nba
+from . import coverage as missing, limits, nba, microstructure, paired, provenance
+from . import sensitivity
 from .names import LABELS
 from .replay import CENT, PRIMARY, write_csv
 from .storage import ROOT
@@ -111,6 +112,11 @@ def sports_bands(rows):
     return out
 
 
+def valid_score(r):
+    wins = int(r["hold_wins"])
+    return min(wins, int(r["hold_trades"]) - wins) >= 5 and int(r["hold_blocks"]) >= 4
+
+
 def statistics_for_readers(rows, screens, out):
     """Sufficient statistics for primary returns, intervals and Holm adjustment."""
     blocks = defaultdict(lambda: defaultdict(int))
@@ -118,16 +124,17 @@ def statistics_for_readers(rows, screens, out):
         block = blocks[(r["family"], (r["clock"] // 86400 + 3) // 7)]
         block["n"] += 1
         block["favorite_wins"] += r["f_won"]
+        block["u_mid_twice_units"] += 20000 - r["fav_mid_twice"]
         for tag in "fu":
             block[tag + "_ask_units"] += r[tag + "_ask"]
             block[tag + "_fee_units"] += r[tag + "_fee"]
     public = []
     seq = defaultdict(int)
-    for (family, _), block in sorted(blocks.items()):
+    for (family, week), block in sorted(blocks.items()):
         if block["n"] < 40:
             raise ValueError("unexpected small calendar block")
         seq[family] += 1
-        public.append(dict(family=family, period=seq[family], **block))
+        public.append(dict(family=family, period=seq[family], week_index=week, **block))
     write_csv(out / "weekly.csv", public)
     # No market-level timestamps, participant names, contract IDs or individual prices.
     write_csv(
@@ -140,6 +147,27 @@ def statistics_for_readers(rows, screens, out):
                 side=r["side"],
                 band=r["slice"],
                 p=r["hold_p_one_sided"],
+                hold_n=r["hold_trades"],
+                hold_events=r["hold_events"],
+                blocks=r["hold_blocks"],
+                block=r["hold_block"],
+                wins=r["hold_wins"] if valid_score(r) else "",
+                pnl_units=round(float(r["hold_pnl"]) * 10000) if valid_score(r) else "",
+                score_ss=r["hold_score_ss"] if valid_score(r) else "",
+                full_positive=int(float(r["all_net"]) > 0),
+                split_positive=int(
+                    min(
+                        float(r[k]) for k in ("early_net", "validation_net", "hold_pnl")
+                    )
+                    > 0
+                ),
+                lower_positive=int(float(r["hold_ci_low_c"] or 0) > 0),
+                stress_positive=int(
+                    min(float(r["hold_net_adverse"]), float(r["hold_net_standard"])) > 0
+                ),
+                diversified=int(
+                    float(r["hold_best_week"]) < 0.5 * float(r["hold_pnl"])
+                ),
                 adjusted=r["holm_p"],
                 screen_failures=r["failures"],
             )
@@ -148,10 +176,13 @@ def statistics_for_readers(rows, screens, out):
     )
 
 
-def export(private, out, btc_path):
+def export(private, out, btc_path, depth, nfl, quotes):
     if not __debug__:
         raise ValueError("Enable assertions to verify the reference snapshot")
-    if out.is_relative_to(ROOT):
+    if any(
+        out.is_relative_to(root)
+        for root in (ROOT, btc_path, nfl, quotes, depth, private)
+    ):
         raise ValueError("write aggregate tables outside the archive")
     manifest = json.loads((private / "verified.json").read_text())
     for key, h in manifest["source_hashes"].items():
@@ -172,7 +203,7 @@ def export(private, out, btc_path):
         out / "families.csv",
         trim(
             groups,
-            "family time side sample trades events wins win_pct mid_pct avg_ask_c avg_fee_c break_even_pct avg_net_c spend gross fees pnl roi_pct block blocks ci_low_c ci_high_c net_immediate net_adverse net_standard net_direct net_cents",
+            "family time side sample trades events wins win_pct mid_pct avg_ask_c avg_fee_c break_even_pct avg_net_c spend gross fees pnl roi_pct block blocks ci_low_c ci_high_c net_immediate net_adverse net_standard net_direct net_cents net_per100 max_drawdown max_open_cost median_hold_h delayed2_trades net_delayed2 net_matched1",
         ),
     )
 
@@ -197,9 +228,21 @@ def export(private, out, btc_path):
             n=f["trades"],
             f_roi=f["roi_pct"],
             u_roi=u["roi_pct"],
+            f_spend=f["spend"],
+            u_spend=u["spend"],
+            f_wins=f["wins"],
+            u_wins=u["wins"],
+            f_cent_net=f["net_cents"],
+            u_cent_net=u["net_cents"],
+            f_standard_net=f["net_standard"],
+            u_standard_net=u["net_standard"],
             f_pnl=f["pnl"],
             u_pnl=u["pnl"],
             late_n=ref["holdout", "favorite"]["trades"],
+            late_f_spend=ref["holdout", "favorite"]["spend"],
+            late_u_spend=ref["holdout", "underdog"]["spend"],
+            late_f_wins=ref["holdout", "favorite"]["wins"],
+            late_u_wins=ref["holdout", "underdog"]["wins"],
             late_f_roi=ref["holdout", "favorite"]["roi_pct"],
             late_u_roi=ref["holdout", "underdog"]["roi_pct"],
         )
@@ -237,7 +280,7 @@ def export(private, out, btc_path):
         out / "robustness.csv",
         trim(
             rob,
-            "group side paired n_events eligible decision_now_roi one_dollar_roi near_even_n near_even_roi tight_active_n tight_active_roi time_clean_roi calendar_late_roi",
+            "group side paired n_events eligible decision_now_roi one_dollar_roi near_even_n near_even_roi tight_active_n tight_active_roi time_clean_roi calendar_late_roi equal_event_roi",
         ),
     )
     witness = []
@@ -262,27 +305,47 @@ def export(private, out, btc_path):
         all_but_holm=sum(r["failures"] == "multiple_tests" for r in screens),
         passed=sum(int(r["passes"]) for r in screens),
         paired_market_times=len(raw),
-        source_samples=manifest["settlement_and_quote_samples"],
+        source_checks=manifest["checked_pair_rows"],
+        source_strata=manifest["source_strata"],
         primary=sum(x["paired"] for x in audit),
         eligible=sum(x["eligible"] for x in audit),
         series=len(coverage),
         ledger_sha256=manifest["source_hashes"]["pairs.csv"],
-    )
-    (out / "study.json").write_text(
-        json.dumps(metrics, sort_keys=True, indent=2) + "\n"
     )
     write_csv(out / "sports_bands.csv", sports_bands(raw))
     statistics_for_readers(raw, screens, out)
     orders = limits.run(raw, out, btc_path)
     write_csv(out / "intervals.csv", uncertainty(raw, orders))
     nba.run(out)
+    paired.run(raw, out)
+    sensitivity.run(raw, coverage, out)
+    missing.run(raw, coverage, out, quotes)
+    inventory = microstructure.run(nfl, depth, raw, out)
+    provenance.publish(private, out, inventory)
+    metrics["aggregate_sha256"] = {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(out.iterdir())
+        if p.suffix in (".csv", ".json") and p.name != "study.json"
+    }
+    (out / "study.json").write_text(
+        json.dumps(metrics, sort_keys=True, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--private", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--depth", type=Path, required=True)
     cfg = parser.parse_args()
-    if "STUDY_BTC_TAPE" not in os.environ:
-        parser.error("provide the local trade supplement in STUDY_BTC_TAPE")
-    export(cfg.private.resolve(), cfg.out.resolve(), Path(os.environ["STUDY_BTC_TAPE"]))
+    for key in ("STUDY_BTC_TAPE", "STUDY_NFL", "STUDY_QUOTES", "STUDY_ARCHIVE"):
+        if not os.environ.get(key) or not Path(os.environ[key]).is_dir():
+            parser.error("missing input " + key)
+    export(
+        cfg.private.resolve(),
+        cfg.out.resolve(),
+        Path(os.environ["STUDY_BTC_TAPE"]).resolve(),
+        cfg.depth.resolve(),
+        Path(os.environ["STUDY_NFL"]).resolve(),
+        Path(os.environ["STUDY_QUOTES"]).resolve(),
+    )

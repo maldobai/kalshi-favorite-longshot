@@ -40,7 +40,7 @@ Fields ending in `_c` are cents. Percentages are displayed in percentage units. 
 
 The [exchange historical feed](https://docs.kalshi.com/getting_started/historical_data) changes with its cutoff. The recorded settlement and trade cutoffs were October 21, 2026 at 00:00 UTC. Market records came from both tiers. The following layout documents the input contract for a compatible snapshot. It is not an instruction to share a snapshot or a guarantee that equivalent data remain available.
 
-Within `STUDY_ARCHIVE`, files with a `.json.gz` extension are gzip-compressed UTF-8 JSON. Fields not used by the analysis may be omitted.
+Within `STUDY_ARCHIVE`, files with a `.json.gz` extension are gzip-compressed UTF-8 JSON. A different serialization changes the source receipts even if the economic inputs are identical.
 
 | Relative path | Required contents |
 |---|---|
@@ -54,12 +54,45 @@ Within `STUDY_ARCHIVE`, files with a `.json.gz` extension are gzip-compressed UT
 | checks/nba_audit/archived_starts_{offset}.json.gz and inputs/nba_books/quotes/{ticker}.json.gz | Additional event pages for the earlier NBA check and candle files for both listings. The offset indexes groups of 30 unmatched event tickers from the saved market-page order. |
 | DESIGN.md | Original design record, byte-identical to [the local study protocol](original-design.md) |
 
-The second input directory, `STUDY_BTC_TAPE`, contains one `{ticker}-6m.json.gz` per matched rotating window. Files contain ticker, minute-six Unix time in `clock_ts` and official trades with the same fields as the sports tape. The source query covered the first 13 seconds. Only seconds [2,12) can qualify for strict execution.
+The Bitcoin input directory, `STUDY_BTC_TAPE`, contains one `{ticker}-6m.json.gz` per matched rotating window. Files contain ticker, minute-six Unix time in `clock_ts` and official trades with the same fields as the sports tape. The source query covered the first 13 seconds. Only seconds [2,12) can qualify for strict execution.
 
 The [sports depth archive](https://github.com/michael3vili/Kalshi-Sports-Market-Data/tree/aa0d311c2372e99db032e638d48e5a3b096aa64b) supplies independent one-second snapshots. The original ingestion verified source CSV bytes against each Git blob ID and retained only relevant times. Re-estimation compares stored IDs with the pinned source tree. Some vendor trade records omitted prices or size. All qualifying trades in this paper therefore come from the official tape.
 
 ## Validation and limitations
 
-Source identifiers are deduplicated across market tiers. Duplicate settlements must agree. Every paired observation satisfies the exact complementary-profit identity. An independent Decimal calculation recomputes fees on every row. A deterministic stratified sample checks the original entry and decision quotes, official label and clock. The weather brackets and index ranges are checked for a total payout of one dollar. Threshold payouts must be monotone with the strike. Two partial Miami payouts are excluded.
+Source identifiers are deduplicated across market tiers. Duplicate settlements must agree. Every paired observation satisfies the exact complementary-profit identity. An independent Decimal calculation recomputes fees on every row. An independent second pass checks original entry and decision quotes, official label, contract identity and times on all 147,344 paired rows. The weather brackets and index ranges are checked for a total payout of one dollar. Threshold payouts must be monotone with the strike. Two partial Miami payouts are excluded.
 
 The data do not record a hypothetical trader's acknowledgments, queue position or fills. Reconstructed start times may incorporate updates. Missing quotes can be related to liquidity. The sports depth, selected NBA and Bitcoin checks do not enlarge the main sample. Consult the [data rights note](../RIGHTS.md) before using or sharing market data.
+
+## Revision inputs and coverage
+
+The main collector used a one-minute interval with no synthetic opening bar. For archived markets it requested the historical ticker endpoint from the first needed minute to the last. The recent endpoint used the batch route with the same time limits across a batch, at most 45 tickers and a conservative 7,200 potential observations. The stored record retains only the requested decision, entry and two-minute check at each clock. Missing endpoints are never carried forward. Source classes below use files read by this analysis only.
+
+| Root | Relative layout and contents |
+|---|---|
+| STUDY_QUOTES | One file per available supplementary series and ticker, in the form {series}/{ticker}.json.gz. The data object holds ticker and candlesticks in the same price format. In this vintage, the second snapshot supplies NBA, MLB and NFL records. |
+| STUDY_NFL | The directory kac_l2/{YYYY-MM-DD}/{ticker}.parquet contains [KacData daily files](https://kacdata.com/docs/schemas/l2). Fields include market_ticker, timestamp, local_timestamp in microseconds, event_type, yes_prices, yes_sizes, no_prices, no_sizes, delta_price, delta_size and delta_side. Ladder prices, sizes and deltas have four decimal places. |
+| STUDY_NFL | Directories tape and tape15 contain {ticker}.json.gz with start, ticker, endpoint and trades. The original intervals start 60 seconds after the 60- and 15-minute decisions respectively. Both cover 300 seconds. |
+| STUDY_NFL | quotes_oct25.parquet is the October 25, 2026 [Kalshi Eye NFL best-bid-and-ask sample](https://kalshieye.com/data/kalshi/kxnflgame/). Columns are ticker, UTC ts_recv in nanoseconds, yes_bid, yes_ask, yes_bid_size and yes_ask_size. The replay verifies the sample digest, preserves receive order at ties and excludes later quotes. |
+
+Market, event and fee pages were taken from stored exchange responses. Market tiers are deduplicated by ticker, the original candle route follows the saved settlement cutoff, and the one-minute sports tape route follows the stored trade cutoff. The historical sports collector requested 1,000 non-block trades per page and followed its cursor to exhaustion. Some older historical files lack a route tag. No source supplies an independent certificate of completeness. Explicit unfinished pagination, a missing required file or a duplicate trade ID fails the tape checks. The second quote cache is a pre-existing supplementary collection, never an independent random sample.
+
+The [source receipts](../tables/inputs.json) give the number of consumed files and one SHA-256 fingerprint for each class. Hash the uncompressed JSON bytes for gzip files and the original file bytes for other inputs. Sort the lowercase hexadecimal digests, concatenate without separators and hash the ASCII result, retaining repeated digests for distinct paths. Even a one-file class uses this second hash. The private work folder holds the path-level manifest. These checksums establish byte identity with a saved vintage. They do not guarantee future access from an API, original completeness, or authorization to redistribute the source.
+
+## Additional aggregate evidence
+
+| File | Unit and interpretation |
+|---|---|
+| paired.csv | Joint point estimates, confidence intervals and leave-one-block-out extrema across four blocking choices. Late means the original within-series split. Common late begins October 22 UTC only for groups with earlier data. |
+| chronology.csv | Earlier and later counts, cross-series overlap, common boundary purge, zero decision volume and direction changes |
+| thresholds.csv, weighting.csv | Hit rates for cash equality, return equality and break-even, plus exposure and leave-one-series-out sensitivity. The equal-group rows give equal payout weight to each group, then divide weighted total cash by weighted spend. |
+| calibration.csv | Ten two-sided sports residual tests and their separate Holm adjustment |
+| sports_funnel.csv, clock_check.csv | Pre-settlement fixture construction and timestamp diagnostics. A milestone update can concern any field. The MLB cross-check interprets a four-digit clock in the event code in America/New_York. |
+| same_time.csv, coverage_bounds.csv | Comparisons at a common decision ask and outer cash bounds for missing entries and missing decisions. Known ties abstain. A negative break-even cost means free entries would still leave a loss. |
+| expanded.csv, settlement_bounds.csv | Known prices after adding recovered observations, with the settlement filter isolated. Payout-aware bounds use max(v, 1−v) for the selected listing's official YES payout v. |
+| depth_selection.csv | Matched and omitted samples at each clock. The second gate requires a valid book one second after decision. The none gate drops this restriction. Effect columns compare all to matched using 10,000 common date resamples with seed 812. |
+| frontier.csv | Minimum and maximum cash when a specified number of same-price orders execute, conditional on crediting every strict crossing |
+| nfl_audit.json, nfl_depth.csv | Day-file checks, recorder comparison and sized ask results by transit delay |
+| nfl_queue.csv, queue_bounds.csv | Priority scenarios, active-window alignment, conditional execution capacities and cash ranges |
+
+The software checks one fixed vintage. A research extension should version its own universe, access terms, sample frame and source receipts. In particular, saved exchange schedules cannot recreate contemporaneous announcements.

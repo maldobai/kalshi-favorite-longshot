@@ -32,9 +32,14 @@ def book(rows):
     return Book(b * CENT, a * CENT)
 
 
-def sample():
+def sample(require_second=True):
     root = ROOT / "checks"
-    tree = json.loads((root / "depth_tree.json").read_text())
+    from .provenance import observe
+
+    source_file = root / "depth_tree.json"
+    payload = source_file.read_bytes()
+    observe(source_file, payload)
+    tree = json.loads(payload)
     if tree["sha"] != "aa0d311c2372e99db032e638d48e5a3b096aa64b" or tree["truncated"]:
         raise ValueError("unmatched reference snapshot")
     ids = {r["path"]: r["sha"] for r in tree["tree"]}
@@ -54,7 +59,11 @@ def sample():
             for timing, t in m["times"].items():
                 signal = book(by_time[t])
                 entry = book(by_time[t + 1])
-                if not signal or not entry or signal.favorite() is None:
+                if (
+                    not signal
+                    or (require_second and not entry)
+                    or signal.favorite() is None
+                ):
                     continue
                 item = dict(
                     series=s,
@@ -64,14 +73,19 @@ def sample():
                     yes_won=m["yes"],
                     signal_bid=signal.bid,
                     signal_ask=signal.ask,
-                    bid=entry.bid,
-                    ask=entry.ask,
+                    bid=entry.bid if entry else None,
+                    ask=entry.ask if entry else None,
+                    sampled=[book(by_time[t + s]) for s in (2, 3, 4, 5, 57, 58, 59)],
                 )
                 for tag, y in zip("fu", (signal.favorite(), not signal.favorite())):
+                    if not entry:
+                        continue
                     ask = entry.side(y).ask
                     item[tag + "_ask"] = ask
                     item[tag + "_fee"] = charge(ask, 100, CENT)
+                item["entry60"] = book(by_time[t + 60])
+                item["meta"] = dict(m, yes_units=m["yes"] * 10000)
                 rows.append(item)
-    if len(rows) != 672:
+    if require_second and len(rows) != 672:
         raise ValueError("depth cohort changed")
     return rows

@@ -17,7 +17,7 @@ from engine.orders import (
 
 from .depth import sample
 from .replay import PRIMARY, write_csv
-from .storage import RAW, ROOT, iso, load
+from .storage import RAW, ROOT, iso, load, stamp
 
 SECOND = 1_000_000
 SIDES = ("favorite", "underdog")
@@ -39,6 +39,10 @@ def parse_prints(data, ticker, clock, seconds):
         "/historical/trades",
     }:
         raise ValueError("unknown data tier")
+    if data.get("cursor") or data.get("complete") is False or data.get("pages", 1) < 1:
+        raise ValueError("known incomplete tape")
+    if "endpoint" in data and data["endpoint"] not in {"historical", "markets"}:
+        raise ValueError("unknown NFL tier")
     out = []
     ids = set()
     for r in data["trades"]:
@@ -76,6 +80,10 @@ def tape(row, base):
             load(base / (row["ticker"] + "-6m.json.gz")), row["ticker"], t, 13
         )
     obj = load(ROOT / "checks/official_trades" / f"{row['ticker']}_{t}.json.gz")
+    cutoff = stamp(load(RAW / "cutoff.json.gz")["trades_created_ts"])
+    expected = "/historical/trades" if t < cutoff else "/markets/trades"
+    if t < cutoff < t + 60 or obj.get("route", "/historical/trades") != expected:
+        raise ValueError("trade tier mismatch")
     return parse_prints(obj, row["ticker"], t, 60)
 
 
@@ -255,6 +263,7 @@ def observations(rows, btc_tape):
             if name == "BTC":
                 prox = asof_proxy(events)
                 if prox:
+                    records.append(dict(records[-1], group="BTC_matched"))
                     records.append(
                         ticket(
                             "BTC_proxy",
@@ -281,13 +290,23 @@ def observations(rows, btc_tape):
                     and SECOND <= p.offset_us < 60 * SECOND
                 ]
                 if buy:
-                    p = buy[0].price(yes)
+                    first = [
+                        x.price(yes) for x in buy if x.offset_us == buy[0].offset_us
+                    ]
+                    # When a sweep shares one timestamp choose the least favorable ask.
+                    p = max(first)
                     spent = p + fee(p, 700, r["precision"])
+                    best = min(first) + fee(min(first), 700, r["precision"])
                     prices.append(
                         (
                             spent,
                             r["u_won"] * UNIT - spent,
                             int(any(x.price(yes) <= b.ask for x in buy)),
+                            take,
+                            r["u_net"],
+                            int(p == b.ask),
+                            int(len(set(first)) > 1),
+                            spent - best,
                         )
                     )
     # Keep the matched depth source separate from the full-sample minute clock.
@@ -326,6 +345,9 @@ def observations(rows, btc_tape):
                 cache[s],
                 CENT,
                 take,
+            )
+            record["ask_reached"] = any(
+                q is not None and q.side(yes).ask <= limit for q in x["sampled"]
             )
             records.append(record)
             if x["timing"] == "post45":
@@ -380,6 +402,16 @@ def summarize(records):
                 touch_pnl=(net + touch_sum) / UNIT,
                 unknown_touches_min=lo / UNIT,
                 unknown_touches_max=hi / UNIT,
+                unknown_strict_min=sum(min(0, x["net"]) for x in strict) / UNIT,
+                unknown_strict_max=sum(max(0, x["net"]) for x in strict) / UNIT,
+                unknown_all_min=sum(min(0, x["net"]) for x in strict + touch) / UNIT,
+                unknown_all_max=sum(max(0, x["net"]) for x in strict + touch) / UNIT,
+                ask_reached_without_qualifying_print=sum(
+                    x["state"] == "no_evidence" and x.get("ask_reached", False)
+                    for x in rs
+                )
+                if "ask_reached" in rs[0]
+                else None,
                 random_half_pnl=net / (2 * UNIT),
                 adverse_half_pnl=sum(
                     sorted(r["net"] for r in strict)[: (len(strict) + 1) // 2]
@@ -393,11 +425,46 @@ def summarize(records):
     return out
 
 
+def frontier(records):
+    """Sharp cash range at a fixed number of credited touches, given all strict fills."""
+    by = defaultdict(list)
+    for r in records:
+        by[r["group"], r["side"]].append(r)
+    out = []
+    for (group, side), rs in sorted(by.items()):
+        baseline = sum(r["net"] for r in rs if r["state"] == "through")
+        touch = sorted(r["net"] for r in rs if r["state"] == "touch_only")
+        m = len(touch)
+        lows = [baseline + sum(touch[:i]) for i in range(m + 1)]
+        highs = [baseline + sum(touch[m - i :]) for i in range(m + 1)]
+        # Minimum k with gain even for the least favorable allocation at all h>=k.
+        threshold = 1 + max((i for i, x in enumerate(lows) if x <= 0), default=-1)
+        for pct in range(0, 101, 10):
+            k = (m * pct + 50) // 100
+            out.append(
+                dict(
+                    group=group,
+                    side=side,
+                    pct=pct,
+                    touches=m,
+                    k=k,
+                    min_net=lows[k] / UNIT,
+                    max_net=highs[k] / UNIT,
+                    min_k_always_positive=threshold if threshold <= m else None,
+                )
+            )
+    return out
+
+
 def run(rows, out, btc_tape):
     chosen = primary(rows)
     write_csv(out / "frictions.csv", friction(chosen))
     records, prices = observations(chosen, btc_tape)
     write_csv(out / "passive.csv", summarize(records))
+    write_csv(out / "frontier.csv", frontier(records))
+    nba = [r for r in records if r["group"] == "NBA_band" and r["side"] == "underdog"]
+    matched_cost = sum(r[3] for r in prices)
+    matched_pnl = sum(r[4] for r in prices)
     cost = sum(r[0] for r in prices)
     net = sum(r[1] for r in prices)
     write_csv(
@@ -406,6 +473,15 @@ def run(rows, out, btc_tape):
             dict(
                 n=len(prices),
                 at_or_better=sum(r[2] for r in prices),
+                same_first=sum(r[5] for r in prices),
+                conflicting_first=sum(r[6] for r in prices),
+                tie_favorable_pnl=(net + sum(r[7] for r in prices)) / UNIT,
+                matched_spend=matched_cost / UNIT,
+                matched_pnl=matched_pnl / UNIT,
+                unmatched_n=len(nba) - len(prices),
+                unmatched_spend=(sum(r["taker_cost"] for r in nba) - matched_cost)
+                / UNIT,
+                unmatched_pnl=(sum(r["taker_net"] for r in nba) - matched_pnl) / UNIT,
                 spend=cost / UNIT,
                 pnl=net / UNIT,
                 roi_pct=100 * net / cost,

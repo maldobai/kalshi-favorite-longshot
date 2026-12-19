@@ -3,13 +3,13 @@
 \usepackage{amsmath,amssymb,booktabs,array,graphicx,microtype,caption}
 \usepackage[hidelinks,bookmarksnumbered=true]{hyperref}
 \hypersetup{
-  pdftitle={Favorites, Underdogs and Trading Costs},
+  pdftitle={Favorites, Underdogs, and Trading Costs},
   pdfauthor={Mohammed Aldobai},
   pdfsubject={Paired returns and passive execution in binary event markets}
 }
 \urlstyle{same}
 \pagestyle{plain}
-\linespread{1.02}
+\linespread{1.05}
 \setlength{\parindent}{1.5em}
 \setlength{\parskip}{0pt}
 \setlength{\emergencystretch}{1.5em}
@@ -37,282 +37,259 @@
 \newcommand{\linkdoi}[1]{\mbox{\href{https://doi.org/#1}{doi.org/#1}}}
 \raggedbottom
 
-\title{\LARGE\bfseries Favorites, Underdogs and Trading Costs\\[6pt]
-  \normalfont\large\itshape A paired study of prices and limit orders on Kalshi}
+\input{generated/estimates}
+\title{\LARGE\bfseries Favorites, Underdogs, and Trading Costs\\[6pt]
+  \normalfont\large\itshape Quote Selection and Limit Orders on Kalshi}
 \author{Mohammed Aldobai}
 \date{\normalsize December 19, 2026}
 
 \begin{document}
-\pdfbookmark[0]{Favorites, Underdogs and Trading Costs}{title}
 \maketitle
 \begin{abstract}
 \noindent
-Can traders earn a return by systematically buying the less likely outcome in an event market? This paper compares the two sides of 64,993 binary contracts in 27 Kalshi series. Each portfolio selects a side at a fixed decision time, buys at the next minute's quoted ask and holds until settlement. After modeled fees, underdogs lose in every series and favorites lose in 26 of 27.
-
-The distinction between price accuracy and profitability is clearest in sports. Underdogs win 32.96\% of 22,111 games against an average midpoint of 32.17\%. The average ask and trading fee raise break-even to 34.54\%. Removing fees at the same ask leaves a gain of just 0.09 cents per contract. Resting bids change which games enter the portfolio. In 229 games with independent order-book data, sellers trade at the proposed underdog bid without trading lower in 118 cases. They trade lower in only two.
-
-One near-even NBA subgroup returns 14.38\% after fees. Its statistical significance disappears after correction for 1,970 comparisons. Neither blanket rule establishes a repeatable advantage, even though underdogs in several price ranges win more often than the quoted midpoint predicts.
-
-\medskip
-\noindent\textit{Keywords}\quad Prediction markets, favorite--longshot bias, liquidity, execution costs.\\
-\textit{JEL classification}\quad G14, G12, C58.
+Does a difference between prices and outcome frequencies survive the cost of buying a contract? I compare the two sides of \resPrimaryCount{} binary event contracts at fixed times. Across \resGames{} sports fixtures, underdogs win \resGap{} percentage points more often than their average midpoint implies. At the next minute's ask with modeled fees, they lose \resCashAdvantage{} cents less per contract than favorites. Their return on spend is nevertheless \resUSportROI\%, compared with \resFSportROI\% for favorites. Two measurement choices matter. First, in a separate \resAllDepth-game sample, minute quotes agree exactly with independent depth wherever both are observed. Including the \resMissingDepth{} omitted games changes the estimated midpoint discrepancy from \resKeptGap{} to \resTotalGap{} percentage points. Second, 15 minutes before scheduled NFL kickoffs, opposing trades reach 148 of \resFootGames{} proposed underdog bids. Under synchronized clocks and displayed price--time priority, the recorded reductions allow at most two of those bids to receive any quantity. These estimates describe historical quotes and execution scenarios. None of \resNumberOfTests{} strategy comparisons survives adjustment for multiple testing.
 \end{abstract}
+\medskip
+\noindent\small\textit{Keywords:} prediction markets, favorite--longshot bias, limit orders, selection\\
+\textit{JEL classification:} G12, G14, G41, D84
+\normalsize
 
 \section{Introduction}
-\label{sec:intro}
 
-Suppose a team trades near 32 cents on a contract that pays one dollar if it wins. Across similar games the team wins 33\% of the time. That difference looks like a one-cent opportunity. A buyer, however, must find someone willing to sell. A 33-cent offer absorbs the entire difference before the first fee is charged. A buyer who instead posts 32 cents faces a second question. Which of those games will attract a seller at that price?
+If sports fans overrate favorites, can a trader profit by buying the cheaper side of every game? That strategy faces two hurdles. The cheaper side must win often enough to cover the price the trader pays. A trader who tries to improve that price by posting a bid must also get the order filled, possibly in precisely the games where the outlook has deteriorated.
 
-\begin{samepage}
-This paper studies both questions with two portfolios formed on the same contracts at the same times. The first buys the outcome with the higher quoted probability. The second buys the outcome with the lower probability. The unit of comparison is a one-dollar binary payoff. A portfolio that makes no trades earns zero. The experiment asks whether either rule earns positive net cash flow per contract and positive return on cumulative purchase cost. It does not estimate factor-adjusted alpha.
-\par\end{samepage}
+The distinction matters even before considering a resting order. In the sports sample, underdogs win \resUnderdogRate\% of the time. Their average quoted midpoint is \resUnderdogMid{} cents. An investor buying at the next minute's ask needs \resUnderdogCost\% winners to break even after fees. Both sides lose. Underdogs lose less per contract and cost about half as much. The return difference is \resROIDiff{} percentage points, with a 95\% paired interval of \resROIInterval. The evidence gives little reason to rank the two portfolios by return on spend.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{figures/margin.pdf}
-\caption{Average sports underdog profit at three price benchmarks}
-\label{fig:margin}
-\notes{Mean payout less each price benchmark, in cents per one-dollar contract. The midpoint is a forecast reference. The two ask comparisons use the same trades and differ only in the modeled fee.}
-\end{figure}
+This paper studies two ways a researcher can overstate the value of trading a price discrepancy. The first is to validate prices only where two sources overlap. A source can pass this check perfectly while omitting observations with very different outcomes. I compare minute observations with an independently recorded book at the same two times. Within one sports archive, the sign of the average underdog pricing error reverses when the missing observations enter. An independent football archive has much smaller omissions. The contrast limits what can be learned about the remaining games.
 
-\subsection{Related literature}
+The second is to equate observed trading at a bid with execution of a new order. I construct an upper bound on the quantity that can reach a hypothetical order behind displayed size. It uses the total volume traded at the price and the gross reductions in displayed quantity. The bound does not require knowing which cancellations belonged to traders ahead. A second calculation shows how little a specified execution rate alone tells us about profit. In a selected basketball sample, even crediting exactly half of the same-price trades leaves a wide range of possible profits.
 
-The usual favorite--longshot bias describes an overvaluation of unlikely outcomes. In racetrack data, \citework{snow}{Snowberg and Wolfers (2010)} use the structure of compound bets to distinguish probability misperception from preferences for risk. An event exchange differs from a pari-mutuel pool. Limit orders set the prices at which counterparties can trade, and two users with identical probability estimates can face different execution costs.
+\subsection{Relation to prior work}
 
-On Kalshi, \citework{burgi}{Bürgi, Deng and Whelan (2026)} report weak returns on low-priced positions and differences between liquidity providers and takers. \citework{moshrefi}{Moshrefi (2026)} finds that calibration in sports contracts varies with time to expiry. A transaction-weighted sample can give a heavily traded match thousands of observations. Here, each game contributes one binary book per decision time. The distinction matters when comparing results across studies.
+The favorite--longshot literature asks why low-probability wagers often deliver poor returns. \citework{snow}{Snowberg and Wolfers (2010)} distinguish preferences for risk from probability misperception using horse racing wagers. A gap between realized frequencies and midpoints on an exchange cannot by itself distinguish those explanations from inventory costs, market selection, or information arriving between quotes.
 
-\subsection{Contribution}
+\citework{burgi}{Bürgi, Deng, and Whelan (2026)} examine Kalshi transactions and document particularly poor outcomes for buyers taking liquidity in low-priced contracts. \citework{moshrefi}{Moshrefi (2026)} shows that sports calibration varies with time to expiry. \citework{shah}{Shah (2026)} demonstrates how a last trade near resolution can change a measured bias. \citework{glasson}{Glasson (2026)} studies fixed horizons and trading costs on Polymarket. These studies use different clocks, populations, and weights. A contract that trades frequently can contribute many observations to a transaction-weighted study. Here each qualifying proposition contributes once to a primary portfolio, and both directions face the same information and inclusion rule.
 
-Figure~\ref{fig:margin} illustrates the accounting decomposition for sports underdogs. For each side, the design separates deviation from the midpoint, price movement during a fixed delay, the half-spread and the fee. The two portfolios must reconcile exactly, giving a check on the treatment of NO contracts.
+The analysis extends that comparison in two respects. It measures how the sample changes when an independent recorder supplies missing prices and separates the cash ranking from the return ranking algebraically. It then uses observed queue depth to constrain a proposed maker strategy. The second exercise draws on the trade-off between price improvement and execution risk in \citework{foucault}{Foucault (1999)} and the evidence on execution proxies in \citework{lo}{Lo, MacKinlay, and Zhang (2002)}. Following the partial-identification logic of \citework{manski}{Manski (1989)}, I report ranges where the observation process leaves quantities unknown.
 
-The study also compares three price policies. Waiving fees changes the cost of a fixed sample. Placing a limit on a later purchase selects a smaller sample. Leaving a bid in the book introduces unknown queue priority. A trade record can constrain possible executions, but public records alone cannot establish which orders a hypothetical participant would have filled. The paper measures the economic importance of that distinction.
-
-\subsection{Scope of inference}
-
-A positive difference between outcomes and midpoints can arise even if a buyer cannot earn a positive return. Conversely, a negative mean over all underdogs can conceal profitable groups. This is why the analysis starts with two fixed portfolio rules and then reports a broader search separately. The last part of the sample is a chronological check for the fixed rules. Once it is used to identify a subgroup, it cannot serve as independent confirmation for that subgroup.
-
-\section{Data and sample construction}
+\section{Sample and observation times}
 \label{sec:data}
 
-The data comprise archived and recent market records, minute bid and ask candles, official settlement values, series fee records and sports event milestones. The snapshot was assembled on December 19, 2026, using Kalshi's two historical data tiers \citework{exchange}{(Kalshi, 2026a)}. The split for market settlements was October 21, 2026 UTC. A ticker present in both feeds enters once, after a check that its settlement result agrees.
+I use a December 19, 2026 snapshot of market and event records, one-minute candles, fee metadata, and official settlement values \citework{exchange}{(Kalshi, 2026a)}. The primary sample covers a fixed list of 27 series. Sports and daily temperature observations begin no earlier than July 1, 2025. Fifteen-minute cryptocurrency and equity-index observations begin October 22, 2026. All samples end December 17, 2026, inclusive. The four families have different exposures, trading hours, and histories. I estimate each separately.
 
-\key{Sports.} The sample spans July 1, 2025 through December 17, 2026 UTC. A game must have two mutually exclusive team or player listings with complementary binary results and one unambiguous start milestone. The first ticker in alphabetical order supplies both prices. This avoids counting the mirror listing twice or selecting the cheaper book after the fact. The primary observation is 30 minutes before the archived start. The clock never counts back from the realized end of the game.
+For a sports fixture, I require a unique linked milestone and two mutually exclusive team or player listings. I use the alphabetically first ticker, then buy either YES or NO \emph{on that one contract}. This convention prevents duplicate bets on complementary team listings. The decision comes 30 minutes before the archived start, rounded down to the minute. The secondary clocks are five minutes before and 45 minutes after that start. The latter is an elapsed-time measure and can include delays in play. Section~\ref{sec:selection} examines the calendar and settlement filters.
 
-\key{Other markets.} Daily high-temperature brackets in eight cities use 10 a.m. local time on the target date over the same window, subject to listing availability. Crypto and equity observations span October 22 through December 17, 2026. Five crypto series use minute five of each 15-minute window. The S\&P 500 and Nasdaq-100 range and threshold markets use 1 p.m. Eastern for a 4 p.m. close. On a temperature bracket or index range, the favorite is often NO. The analysis does not compare the highest and lowest priced brackets in a multi-outcome event.
+For five cryptocurrencies I use minute five of a 15-minute session, with minute ten as a secondary clock. For eight city temperature series I use 10 a.m.\ local time on the observation date. For two U.S.\ equity indices I use 1 p.m.\ New York time for ranges and thresholds settling on the 4 p.m.\ close. For these last two families the underdog can be a particular interval of a continuous outcome. Several contracts depend on the same realization.
 
-\begin{table}[!htbp]
-\centering
-\caption{From eligible contracts to matched decision and entry quotes}
+\begin{table}[htbp]
+\centering\small
+\caption{Availability of decision and entry quotes}
 \label{tab:coverage}
-\footnotesize
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Family & Eligible & Missing & Invalid & Ties & No entry & Paired & Kept (\%)\\
+Family & Eligible & Absent & Invalid & Tied & No entry & Paired & Paired \%\\
 \midrule
 \tablerows{generated/coverage.tex}
-\midrule
-Total & 105,721 & 33,347 & 3,973 & 132 & 3,276 & 64,993 & 61.48\\
 \bottomrule
 \end{tabular*}
-\notes{Missing means no decision candle or listing in the response. Invalid includes absent sides, endpoint prices and locked or crossed quotes. No entry means that the next minute lacks a usable two-sided book. Counts refer to the primary decision time only.}
+\notes{Eligible counts are conditional on schedule, listing, binary settlement, and trading-window requirements. Absent includes a missing market response or decision bar. Invalid includes incomplete, locked, or crossed quotes. No entry counts untied, valid decisions lacking a valid quote one minute later. Each row partitions eligible contracts into mutually exclusive outcomes.}
 \end{table}
 
-\subsection{Dependence and missingness}
+A usable book has a positive YES bid below its ask, with both below one dollar. The YES midpoint determines the favorite above 50 cents and the underdog below it. I omit ties. One minute later I charge the chosen side's closing ask, keeping the side fixed even if the favorite changes. The simulation buys one contract and holds to settlement. It assumes one unit is available at that price. The candle supplies neither size nor priority.
 
-Table~\ref{tab:coverage} reports the exclusions. The 11,980 temperature contracts span 3,583 city-days. The 3,956 index observations cover just 39 trading days. Crypto prices can move together within a quarter-hour. Treating these contracts as independent trials would give unjustified precision. Section~\ref{sec:returns} reports calendar-block intervals. A game with a missing decision quote does not receive a synthetic price from the preceding trade. Two categories of nonstandard settlement are excluded. Sports listings must resolve to opposite binary outcomes. A weather or index contract must pay exactly zero or one dollar. Missing quotes also select the sample toward activity. Section~\ref{sec:robustness} tests the effect of removing the next-minute quote requirement.
+Table~\ref{tab:coverage} reduces \resEligibleCount{} eligible observations to \resPrimaryCount{} pairs. Missing bars remain missing. The index sample retains only 18.49\% of eligible contracts. It contains 154 distinct events, while 11,980 temperature contracts represent 3,583 events. The primary sample requires two recorded books. Whether the second book will be recorded is unknown at the decision.
 
-\section{Paired accounting and estimation}
-\label{sec:methods}
+\section{Paired returns and calibration}
+\label{sec:method}
 
-Let $b_t$ and $a_t$ denote the YES bid and ask in dollars at the end of minute $t$, with $0<b_t<a_t<1$. The corresponding NO bid and ask are $1-a_t$ and $1-b_t$. Let $m_t=(b_t+a_t)/2$. The favorite is YES when $m_t>1/2$ and NO otherwise, with ties excluded. The choice remains fixed through entry even if the favorite changes.
-
-For the selected side $s$, write $m_{s,t}$ for its midpoint, $p_s$ for its ask one minute later, $h_{t+1}$ for half of the entry spread, $Y_s$ for the binary settlement and $f_s$ for the fee. The following identity measures profit in dollars per contract.
+Let $Y_i$ be the underdog's dollar payout, either zero or one in the primary panel. Let $m_i$ be its decision midpoint, $m'_i$ the midpoint at entry, $s_i$ the entry spread, and $f_{ji}$ the modeled fee on side $j\in\{U,F\}$. In a YES book with bid $b$ and ask $a$, the NO bid and ask are $1-a$ and $1-b$. Thus underdog and favorite costs, including fees, are
 \begin{equation}
-\pi_s=Y_s-p_s-f_s
-=\underbrace{Y_s-m_{s,t}}_{\text{forecast difference}}
--\underbrace{(m_{s,t+1}-m_{s,t})}_{\text{price movement}}
--\underbrace{h_{t+1}}_{\text{half-spread}}-f_s .
-\label{eq:profit}
+ C_{Ui}=m'_i+s_i/2+f_{Ui},\qquad
+ C_{Fi}=1-m'_i+s_i/2+f_{Fi}.
 \end{equation}
-The first term is a calibration diagnostic. Only the ask enters the simulated purchase. Complementary settlements sum to one, so the two net payoffs must satisfy
+Writing profits as $\pi_{Ui}=Y_i-C_{Ui}$ and $\pi_{Fi}=1-Y_i-C_{Fi}$ gives
+\begin{align}
+ \pi_{Ui}&=(Y_i-m_i)-(m'_i-m_i)-s_i/2-f_{Ui},\label{eq:decompose}\\
+ \pi_{Ui}+\pi_{Fi}&=-s_i-f_{Ui}-f_{Fi}.\label{eq:pair}
+\end{align}
+Equation~\eqref{eq:pair} is a mechanical check on the ledger. The two portfolios are alternative policies. Buying both sides together would pay away the spread and both charges. The mean residual $\bar Y-\bar m$ measures calibration in the large. Conditional mispricing can persist even when this average is zero.
+
+\subsection{Three distinct thresholds}
+
+Let $u=\bar C_U$, $f=\bar C_F$, and $y=\bar Y$. Define the return on cumulative spend as $R_j=\sum_i\pi_{ji}/\sum_i C_{ji}$. The underdog has the higher profit per contract when $y-u>1-y-f$. It has the higher return when $y/u>(1-y)/f$. Its own net profit is positive when $y>u$. The three thresholds are
 \begin{equation}
-\pi_F+\pi_U=-(a_{t+1}-b_{t+1})-f_F-f_U .
-\label{eq:pair}
+ q_{\rm cash}=\frac{1+u-f}{2},\qquad
+ q_{\rm return}=\frac{u}{u+f},\qquad
+ q_{\rm zero}=u. \label{eq:threshold}
 \end{equation}
-Equation~\eqref{eq:pair} holds contract by contract. The two portfolios represent alternative actions. Simultaneously buying both would pay the spread and fees regardless of the outcome. For example, at a YES bid of 31 cents and ask of 33 cents, a NO buyer pays 69 cents. A YES buyer pays 33 cents. Their combined debit is \$1.02 before fees against a combined settlement of exactly \$1.
-
-\subsection{Fees and return on spend}
-
-The model applies $0.07 M p(1-p)$ to a one-unit taker purchase at price $p$ with multiplier $M$. A resting order that later trades can incur $0.0175 M p(1-p)$ in a maker-fee series. The fee is zero in the modeled fee-exempt maker series. The calculation rounds the total debit upward to the applicable balance precision. At a 50-cent price, a unit multiplier and direct-member precision, the respective one-contract fees are 1.75 cents and 0.44 cents. Appendix~\ref{sec:inference} gives the historical assumptions. Kalshi charges no settlement fee under the referenced schedule \citework{fees}{(Kalshi, 2026b)}.
-
-For a set of purchases $I$, the reported return is
+For $u<f$ and $u+f>1$ the distance between the first two is
 \begin{equation}
-R_I=\frac{\sum_{i\in I}\pi_i}{\sum_{i\in I}(p_i+f_i)} .
+ q_{\rm return}-q_{\rm cash}=
+ \frac{(f-u)(u+f-1)}{2(u+f)}>0.
 \end{equation}
-This ratio weights dollars spent. Averaging contract-level percentage returns instead would give much greater weight to extreme longshots. The analysis also reports mean profit per original signal, counting idle opportunities as zero. When no order fills, that mean is zero and return on spend is undefined. No leverage, capital constraint, borrowing cost, interest, taxes or portfolio netting enters the calculation.
+The spread and fees open a region where the cheaper side loses less cash and earns a lower percentage return. The location of that region follows from mean costs alone. The realized win rate determines where the sample falls relative to it.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Underdog win rates required to change the portfolio ranking}
+\label{tab:threshold}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Family & Realized & Equal cash profit & Equal returns & Break-even\\
+\midrule
+\tablerows{generated/parity.tex}
+\bottomrule
+\end{tabular*}
+\notes{All entries are percentages. Each threshold treats realized mean costs as fixed. Break-even applies to the underdog alone. These are sample identities, with no assumption that costs are invariant to trading a different quantity.}
+\end{table}
+
+In Table~\ref{tab:threshold}, the sports win rate of \resUnderdogRate\% falls between \resCashParity\% for equal cash profit and \resReturnParity\% for equal returns. A similar reversal occurs in crypto. The small distance to the return threshold in~\eqref{eq:threshold} makes paired inference particularly important.
+
+\subsection{Charges and inference}
+
+For a whole contract at dollar price $p$, the base taker charge is $0.07 M p(1-p)$ for fee multiplier $M$. I round the total purchase debit upward to a cent before July 7, 2026 and to \$0.0001 thereafter under a direct-member assumption. This is a reconstruction using the schedule and stored series histories. Historical receipts and a complete as-of history of event overrides are unavailable. Appendix~\ref{app:fees} reports alternatives. I assume no settlement fee and omit funding costs, rebates outside the model, and unobserved price impact.
+
+Inference uses 10,000 draws of complete UTC calendar blocks. Both portfolios, related brackets, and simultaneous assets within a family share the same sampled blocks. Each draw recomputes the relevant ratio of sums. The principal comparisons use Monday-based weeks. Daily blocks and two alignments of 14-day blocks check sensitivity. Percentile intervals are pointwise. They describe sampling variation under the block model, leaving uncertainty about selection and execution outside their scope. Nine occupied weeks in crypto and indices offer especially limited information about dependence across time \citework{cameron}{(Cameron and Miller, 2015)}.
 
 \section{Returns at quoted asks}
-\label{sec:returns}
 
-Table~\ref{tab:returns} reports the primary results. The unconditional underdog portfolio loses money in each of the 27 series at the primary decision time. The favorite portfolio loses in 26. Austin temperature favorites earn 0.12\%, or \$1.64 across 1,636 contracts. Dropping the best week changes that profit to a \$3.09 loss. Paying one additional cent per entry produces a \$14.45 loss. Appendix~\ref{sec:series} reports every series, including this exception.
+Table~\ref{tab:returns} reports returns for the two directions within each market family. Every pooled estimate is negative, both in the full sample and on each series' late dates. Across the 27 disaggregated series in Appendix~\ref{app:series}, all unconditional underdog returns are negative. Only Austin temperature favorites have a positive full-sample return, 0.12\% on 1,636 contracts. The \$1.64 profit becomes a \$0.74 loss with cent rounding throughout.
 
-\begin{table}[!htbp]
-\centering
-\caption{Return on cumulative spend after modeled taker fees}
+\begin{table}[htbp]
+\centering\small
+\caption{Net return on cumulative entry spend, percent}
 \label{tab:returns}
-\small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
- & \multicolumn{3}{c}{Full sample} & \multicolumn{3}{c}{Final dates}\\
+ & \multicolumn{3}{c}{Full sample} & \multicolumn{3}{c}{Late dates by series}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
-Family & $N$ & Fav. (\%) & Und. (\%) & $N$ & Fav. (\%) & Und. (\%)\\
+Family & Pairs & Favorite & Underdog & Pairs & Favorite & Underdog\\
 \midrule
 \tablerows{generated/returns.tex}
 \bottomrule
 \end{tabular*}
-\notes{Each count applies to each side separately. Final dates are the last 30\% of eligible dates within each series, so sample sizes need not equal 30\% of the contract count. Dates vary by series.}
+\notes{The denominator includes trade fees. The last three columns pool the last approximately 30\% of eligible dates within each series. Their calendar ranges differ. Returns are cumulative profit divided by cumulative spend, with no compounding or annualization.}
 \end{table}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/families.pdf}
-\caption{Mean net profit by market family and sample period}
-\label{fig:families}
-\notes{Dots and diamonds denote sample means. Lines show marginal 95\% calendar-block bootstrap intervals. Negative amounts are losses. Both sides share the same contracts.}
+\caption{Net cents per contract and pointwise 95\% intervals. Horizontal lines use whole calendar weeks for samples spanning at least 56 days and whole dates for shorter spans. Panels share a horizontal scale. The two sides of a pair are dependent.}
+\label{fig:profits}
 \end{figure}
 
-Figure~\ref{fig:families} reports profit per contract. Sports favorites lose 3.14 cents per contract, nearly twice the underdogs' 1.58 cents. Their higher purchase prices make the percentage losses similar. In index markets, the underdogs' low prices make a 3.17-cent loss equal to 14.41\% of the capital spent.
+Figure~\ref{fig:profits} shows why the size of a percentage loss requires context. A 3.17-cent average loss for index underdogs consumes 14.41\% of spend because each purchase costs only 22.00 cents on average. Their full-sample interval in cents just includes zero. The nine-week history offers weak evidence about the long-run mean in either direction.
 
-The intervals use 10,000 resamples of whole calendar blocks, retaining all observations in a selected block. Sports and weather have 77 observed weeks each. Crypto and indices have only nine weeks each. These shorter histories leave substantial uncertainty, particularly in indices. The negative point estimates describe the sample and do not establish a negative population return for every market.
+\subsection{Where the difference goes}
 
-\newpage
-\section{Calibration and trading costs in sports}
-\label{sec:calibration}
+In Table~\ref{tab:decomp}, the \resGap-cent sports underdog gap barely exceeds the 0.707-cent half-spread. The midpoint moves very little on average over the next minute. Charging the ask leaves 0.088 cents per contract before fees, with a weekly interval of \resGrossInterval{} cents. The modeled charge averages 1.666 cents. Across \resGames{} games, a gross gain of \$19.38 becomes a \$348.88 loss. Favoring the other side would have lost \$694.70.
 
-Table~\ref{tab:decomposition} separates the terms in Equation~\eqref{eq:profit}. Sports underdogs win 7,288 of 22,111 games. Their win rate exceeds their average midpoint by 0.791 percentage points. The change in the midpoint over the next minute averages less than one hundredth of a cent. The entry half-spread costs 0.707 cents, leaving 0.088 cents per contract before fees. The average fee of 1.666 cents more than absorbs that amount.
-
-\begin{table}[!htbp]
-\centering
-\caption{Decomposition of average profit in cents per contract}
-\label{tab:decomposition}
-\small
+\begin{table}[htbp]
+\centering\small
+\caption{Sources of average profit, cents per contract}
+\label{tab:decomp}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
 \toprule
-Family & Side & Payout $-$ mid & Movement & Half-spread & Fee & Net\\
+Family & Side & Payout less mid & Change & Half-spread & Fee & Net\\
 \midrule
 \tablerows{generated/decomposition.tex}
 \bottomrule
 \end{tabular*}
-\notes{F denotes the favorite and U the underdog. Subtract the movement, half-spread and fee from payout less midpoint. A negative movement reduces the purchase price. Displayed components are rounded.}
+\notes{F denotes the favorite and U the underdog. The first numerical column uses the chosen side’s decision midpoint in~\eqref{eq:decompose}. Subtract its signed midpoint change, the entry half-spread and the fee to obtain net profit, up to rounding. A positive change makes entry more expensive.}
 \end{table}
+
+The average change in the sports midpoint masks little switching of the favored side. Only ten fixtures move strictly across even odds during the delay. In crypto, 3,404 contracts do so. A rule that reclassified the side at entry would therefore answer a substantially different question for the shorter-horizon market.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Paired differences and sensitivity to the calendar split}
+\label{tab:paired}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Sample & Weeks & Midpoint gap (pp) & Profit gap (cents) & Return gap (pp)\\
+\midrule
+\tablerows{generated/paired.tex}
+\bottomrule
+\end{tabular*}
+\notes{The midpoint gap is the underdog win frequency less its mean midpoint. The remaining gaps subtract the favorite estimate from the underdog estimate. Brackets are paired weekly 95\% intervals. A percentage point is denoted by pp. The common period begins October 22, 2026 UTC.}
+\end{table}
+
+In Table~\ref{tab:paired}, the weekly interval for the sports gap is \resGapInterval{} percentage points. The profit differential is \resCashAdvantage{} cents with interval \resCashInterval. Both remain positive when resampling by date or by either alignment of two-week blocks. Under equal weight per sport series, the midpoint gap is 0.77 percentage points. Removing each series in turn gives estimates from 0.56 to 0.93. Among 13,832 sports decisions with positive candle volume, the estimate is 0.96. These are related descriptions of the same history.
+
+\subsection{Timing and probability bands}
+
+The original split uses the first 50\%, next 20\%, and last 30\% of eligible event dates separately for each series. It removes earlier labels crossing the next period's first decision. This preserves order within a series, while pooling across series mixes calendar periods. Of 6,722 late sports decisions, 2,785 precede the final settlement of some retained earlier observation in the family. The corresponding figure for temperature is 1,318 of 3,226. The pooled late results therefore cover multiple calendar windows.
+
+I therefore apply one calendar cutoff to decision times. October 22, 2026 is the first common study date for all families. Removing 11 sports observations with overlapping earlier labels leaves 18,691 earlier pairs and 3,409 later pairs. In the later group, favorites return $-3.08$\% and underdogs $-5.42$\%. The midpoint gap falls to 0.31 percentage points, with an interval spanning zero. The cutoff is retrospective. A shorter calendar span and a changing sports mix both affect this comparison.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/bands.pdf}
-\caption{Calibration and net profit by sports underdog probability}
+\caption{Underdog calibration and trading profit in sports. Each band excludes its lower endpoint and includes its upper endpoint, except that exactly 50 cents is excluded. Bars indicate pointwise weekly 95\% intervals for net cents.}
 \label{fig:bands}
-\notes{Circles measure mean payout less the decision midpoint. Diamonds show mean profit at the later ask after fees. Vertical bars are marginal 95\% weekly bootstrap intervals for net profit. Bins include their upper bound, except that 50-cent ties are excluded.}
 \end{figure}
 
-In seven of the ten bands in Figure~\ref{fig:bands}, the underdog wins more often than its average midpoint suggests. In none does mean profit after costs exceed zero. The closest case is the 20--25 cent band.
+Underdogs outperform the midpoint in seven of ten five-cent bands (Figure~\ref{fig:bands}). The lowest band is different. Among 930 observations at or below five cents, the realized frequency falls 1.30 percentage points short of the midpoint. A two-sided weekly score test gives $p=0.0015$ and a Holm-adjusted value of 0.0152 across the ten calibration tests. No positive residual survives this adjustment. Even the 20--25 cent band, with a 2.52-point positive residual, loses 0.012 cents per contract after costs. I treat the ten retrospective calibration tests as a separate family from the profit screen. The adjustment does not cover all subsequent analyses.
 
-Its 1,661 observations have a 25.11\% win rate and a 22.58-cent mean midpoint. The mean ask of 23.37 cents and fee of 1.75 cents leave a loss of about 0.01 cents per contract. Conversely, underdogs at five cents or less win only 1.72\% of the time against a 3.02-cent average midpoint. Pooling can conceal opposite errors at different prices.
+\section{What missing observations can change}
+\label{sec:selection}
 
-\section{Limit order policies}
-\label{sec:limits}
+\subsection{The calendar and the settlement filter}
 
-A limit sets the most a buyer will pay. A marketable limit can execute immediately and incur a taker fee. A post-only order that would trade immediately is rejected under the modeled policy. If a bid rests and later trades, the buyer may pay a maker fee or no trading fee, depending on the series \citework{limits}{(Kalshi, 2026c)}. Three calculations isolate the role of price and execution.
+The sports catalogue contains \resSportCandidates{} event groups. I exclude 1,571 with missing or ambiguous clocks, 147 outside the date range, one without a valid pair, and 14 duplicate fixtures. The resulting \resListedPairs{} pairs are identified before classifying payouts. The archived milestone's last-update field is later than the decision for every retained primary game. An update may concern the result or another field. It cannot establish whether or when the scheduled start changed.
 
-\key{Waive the fee at the ask.} Keep prices and purchases unchanged. The sports underdog portfolio earns \$19.38 before \$368.26 in fees and loses \$348.88 after them. A fee waiver would earn 0.27\% on spend. The 95\% weekly interval for the corresponding mean before fees is $[-0.47,0.67]$ cents per contract. Even free immediate trading gives weak evidence of a positive margin.
+A partial check uses 2,411 paired baseball games whose event ticker encodes a date and four-digit time. Reading the time as New York local time gives the same start as the final milestone for 2,355 games. The remaining 56 disagree. Restricting attention to matches gives returns of $-3.47$\% for favorites and $-4.83$\% for underdogs. This check establishes internal agreement on a subset. An archived, time-stamped fixture list would be needed to establish what a trader actually knew.
 
-\key{Assign every signal the bid.} Price every purchase at the entry bid with zero fees. This deliberately generous calculation holds the set of games constant. It gives 4.77\% for sports underdogs. It describes how much a favorable price assumption can change the result. There is no evidence that every order could obtain that price.
+Among pairs open at both times, \resNonbinaryOpen{} observations before fixture deduplication fail the original complementary binary requirement. One duplicate leaves 216 fractional settlements and two fixtures in which both listings settled NO. A second collection of historical prices supplies \resValidOverlap{} overlapping pairs with exactly matching quotes and one additional NFL game paying 50 cents on each side. Adding the game changes underdog profit from $-\$348.88$ to $-\$348.78$.
 
-\key{Submit a delayed price cap.} Set the cap to the chosen side's bid at the decision. One minute later, purchase at the quoted ask only if it is at or below that cap. Otherwise hold cash. Any purchase is marketable and uses the taker fee. No resting order exists between the two observations.
+The remaining 217 have official payouts but lack paired quotes in these files. For a selected listing with YES payout $v$, either side's profit lies between $-\max(v,1-v)$ and $\max(v,1-v)$ if all-in cost lies in $[0,1]$. Abstaining also lies in this interval. The sum of those maxima is \$148.86. Even the favorable endpoint leaves losses of \$199.92 for underdogs and \$545.99 for favorites. This calculation isolates the settlement exclusion. It leaves the much larger quote-availability problem open.
 
-\begin{table}[!htbp]
-\centering
-\caption{Price assumptions and a delayed limit comparison}
-\label{tab:caps}
-\small
+\subsection{Separating a missing entry from a missing signal}
+
+At the decision time, 24,466 sports books supply an untied signal. A minute later, 2,355 lack a valid entry. Comparing groups at the original decision ask avoids changing the clock at the same time as the population. The midpoint discrepancy is 0.791 percentage points for paired observations and 0.785 for those missing the next quote. Immediate underdog profit is $-1.58$ and $-1.91$ cents respectively. Selection at this second stage changes the average calibration estimate little.
+
+I bound profit for all recorded signals without assuming the missing entries look like observed entries. Let $P$ denote net profit on paired observations, $H$ the number of missing entries with known sides, and $W$ the winners among them. With one unit and cost in $[0,1]$, profit including those entries lies in
+\begin{equation}
+ [P+W-H,\ P+W]. \label{eq:missing}
+\end{equation}
+The same outer bounds allow an idle decision worth zero. For the 2,355 missing sports entries, 674 underdogs win. Buying all 2,355 would require an average cost at or below 13.81 cents to erase the existing loss. The interval includes zero. Temperature and index underdogs lose even at the upper endpoint (Table~\ref{tab:missing}). These conclusions concern recorded signals. A missing decision quote can obscure the side itself. Another 9,799 eligible sports contracts lack a valid decision book, so the unrestricted sports population remains poorly identified.
+
+\subsection{An independent record of the same books}
+
+An archive of one-second depth \citework{archive}{(michael3vili, 2026)} covers basketball and hockey over 21 UTC dates in March and April 2026. I require positive displayed sizes and agreement between the first price level and the reported best quote. I compare the same ticker, side, decision time, and 60-second entry time. There are 229 decisions with a usable one-second follow-up, of which \resAllDepth{} have a valid 60-second book. Dropping the one-second requirement leaves the same \resAllDepth{} pairs.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Reconstructing the observations missing from minute quotes}
+\label{tab:depth}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
 \toprule
-& & \multicolumn{3}{c}{Every signal, return (\%)} & \multicolumn{2}{c}{Delayed cap}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-7}
-Family & Side & Ask, fee & Ask, free & Bid, free & Trades & Return (\%)\\
+Minutes & Sample & Pairs & Dates & Gap (pp) & F return (\%) & U return (\%)\\
 \midrule
-\tablerows{generated/caps.tex}
+\tablerows{generated/depth.tex}
 \bottomrule
 \end{tabular*}
-\notes{The first two columns of returns differ only by fees. The third assumes universal bid execution. The cap column uses only the observations that meet the price limit and charges a taker fee.}
+\notes{All calculations here use the one-second archive at the two specified timestamps. Matched counts require a corresponding main ledger pair. Omitted denotes the complement within the depth sample. Dates can overlap across rows. The gap is realized underdog payout less decision midpoint. Pre and post refer to the archived start.}
 \end{table}
 
-Table~\ref{tab:caps} shows that only 243 sports underdog asks satisfy the delayed cap, or 1.10\% of the original opportunities. Those purchases lose \$9.91 on \$83.91 of spend. All eight family-by-side returns under the cap are negative. A lower price changes the set of outcomes purchased, so the favorable bid calculation cannot substitute for a replay.
+At the primary clock, all four prices agree exactly for all \resKeptDepth{} matched observations. Of the other \resMissingDepth{} games, 14 lack only the decision bar, six only the entry bar, and seven both. Underdog profit in the omitted games is $-\$4.60$ on \$8.60 spent. The denominator is small, which explains the scale of the percentage loss in Table~\ref{tab:depth}.
 
-\section{Passive execution and fill uncertainty}
-\label{sec:execution}
-
-A buyer at the best bid may have other orders ahead. A seller who trades at that price can exhaust only part of the queue. An observed sale below a valid resting bid gives stronger evidence that an earlier bid could have participated. That inference assumes the bid was accepted, remained active and did not alter other orders. None of these conditions is directly observed.
-
-This distinction is central to the execution risk studied by \citework{foucault}{Foucault (1999)}. \citework{lo}{Lo, MacKinlay and Zhang (2002)} show that hypothetical executions can differ substantially from actual limit orders. The following tests are conditional cash calculations. They do not estimate a trader's realized fill probability.
-
-\subsection{Profit per signal}
-
-Let $A_i$ indicate execution and let $v_i$ denote the payoff less the bid and maker fee. For any nonempty set of executions, simulated profit per signal satisfies
+Write $\bar e_M$ and $\bar e_O$ for the matched and omitted mean residuals, with omitted share $\lambda$. Then the change in the estimated discrepancy from restoring those observations is
 \begin{equation}
-\frac{1}{N}\sum_i A_i v_i
-=\frac{N_{\rm filled}}{N}\left(\bar Y_{\rm filled}
--\bar L_{\rm filled}-\bar f^{\,M}_{\rm filled}\right).
+ \bar e_{\rm all}-\bar e_M=\lambda(\bar e_O-\bar e_M).
 \end{equation}
-The strategy earns the margin on selected fills only. A fee waiver changes the last term. Changing how the order is submitted can move every term on the right, including the conditional win rate.
+Here $\lambda=27/225$. The discrepancy shifts by \resDepthShift{} percentage points, with a paired date-bootstrap interval of $[-3.83,-0.08]$. I resample dates once for both the full and nested means. The other two clocks show smaller changes of opposite signs. This selected set of dates and sports supplies a counterexample to inferring representativeness from agreement alone. It supplies no correction factor for the full history.
 
-\subsection{Execution criteria}
-
-Each simulated portfolio submits a one-contract bid at a specified price $L$. A \emph{strict crossing} requires a non-block trade initiated by a seller of the selected side, of at least one contract, strictly below $L$ during the active interval. The calculation charges $L$. An otherwise qualifying trade at $L$ is a \emph{touch} if no strict crossing follows. Rejections, no evidence and touch-only cases receive no execution credit in the strict scenario. The two sides are tested separately.
-
-\key{Sports depth.} A third-party archive supplies one-second snapshots for 280 matched games across the NBA, NHL and men's and women's college basketball \citework{archive}{(michael3vili, 2026)}. For each clock, post the signal bid one second later if it is below the arrival ask. Use official non-block trades from second 2 up to, but excluding, second 60. Both books must be usable. The 672 matched time windows occupy 21 dates, March 14 through April 5, 2026. The same games can appear at multiple clocks.
-
-\key{Near-even NBA games.} For the subgroup in Section~\ref{sec:nba}, use the entry-minute bid and official trades from second 1 up to second 60. This test assumes immediate admission at the recorded book. That assumption is stronger than in the depth sample.
-
-\key{Bitcoin.} A supplementary cache contains short, non-block trade histories for a rotating one-in-eight selection of 15-minute windows. Matching these with the primary minute-five signals yields 201 markets on 17 dates. The bid is observed at minute six. Count trades from second 2 up to second 12 after that minute. The series metadata imply zero maker fee. This ten-second diagnostic cannot be compared directly with a one-minute sports window.
-
-\subsection{Trade-through and touch evidence}
-\begin{table}[!htbp]
-\centering
-\caption{One-contract resting bids under the strict crossing assumption}
-\label{tab:execution}
-\footnotesize
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
-\toprule
-Sample & Side & $N$ & Reject & Touch & Cross & Net (\$) & Free (\$) & Cents/$N$\\
-\midrule
-\tablerows{generated/execution.tex}
-\bottomrule
-\end{tabular*}
-\notes{Sports times are minutes from the listed start. Touch counts orders with a touch and no strict crossing. Net uses modeled maker fees. Free waives them for the same strict set. The final column divides net cents by every original opportunity. For the NBA band and Bitcoin, rejection is unobserved and the synchronous book assumption implies zero modeled rejections.}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{figures/evidence.pdf}
-\caption{Execution evidence for resting underdog bids}
-\label{fig:evidence}
-\notes{Black denotes strict crossings, medium gray denotes touches only, and light gray denotes all other signals. Counts at right correspond to the first two categories. Samples overlap and have different order lifetimes.}
-\end{figure}
-
-Table~\ref{tab:execution} compares the two sides. Figure~\ref{fig:evidence} shows the underdog bids. Thirty minutes before a sports start, only two of 229 underdog bids have strict crossing evidence. Another 118 are touched. For the favorites, the same comparison gives zero crossings and 112 touches. Assigning every favorite touch a fill turns zero deployed capital into an apparent \$2.51 profit. At 45 minutes after the listed start, the same assumption changes the favorite result from a \$0.71 loss to a \$7.87 gain.
-
-Bitcoin favorites earn \$4.66 under strict execution. Their improvement over taking all 201 asks is 1.19 cents per original signal. The paired 95\% day-block interval is $[-1.10,3.66]$ cents. Bitcoin underdogs lose \$5.40 at zero maker fees. Order placement by itself does not settle the profitability question.
-
-\section{Near-even NBA underdogs}
+\section{An apparent exception in professional basketball}
 \label{sec:nba}
 
-The strongest subgroup in the screen consists of NBA underdogs with a decision midpoint strictly above 45 cents and below 50 cents, 30 minutes before the listed start. The definition comes from the lowest five-point favorite band after ties are removed. All NBA underdogs combined lose 3.09\% at this clock. Within the selected band, 135 of 237 win, exceeding the 49.80\% break-even rate (Table~\ref{tab:nba}).
+The historical screen varies direction, series, family, clock, price band, and activity (Appendix~\ref{app:inference}). Of \resNumberOfTests{} comparisons with late observations, \resPositiveCount{} show positive full-sample profit. Only one clears every original economic and statistical screen except the multiplicity adjustment. It buys NBA underdogs with decision midpoints strictly between 45 and 50 cents, 30 minutes before the archived start.
 
-\begin{table}[!htbp]
-\centering
-\caption{Near-even NBA underdogs at the original decision time}
+\begin{table}[htbp]
+\centering\small
+\caption{Near-even NBA underdogs at the selected clock}
 \label{tab:nba}
-\small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
 Period & Games & Wins & Spend (\$) & Net (\$) & Return (\%) & Stress (\$)\\
@@ -320,169 +297,297 @@ Period & Games & Wins & Spend (\$) & Net (\$) & Return (\%) & Stress (\$)\\
 \tablerows{generated/nba.tex}
 \bottomrule
 \end{tabular*}
-\notes{Stress raises each entry price by one cent and recomputes the modeled fee. The early, middle and late periods correspond to the first 50\%, next 20\% and last 30\% of eligible NBA dates.}
+\notes{Each entry buys one unit at the following minute's ask. Stress worsens execution by one cent and recomputes the fee where the resulting price is below a dollar. Rounding can make displayed totals differ from the sum of individual rows.}
 \end{table}
+
+The \resNBAFull{} games in Table~\ref{tab:nba} return \resNBAFullROI\%. The \emph{late} subset of \resNBALate{} games returns \resNBALateROI\%. Only these \resNBALate{} observations enter the late one-sided test, which gives $p=\resNBAP$. Their mean net is 10.79 cents per contract, with a weekly interval of \resNBAWeek{} using 14 occupied weeks. Grouping adjacent weeks into fortnights gives \resNBAFort{} or \resNBAShift, depending on the alignment. The sign of the lower endpoint depends on how the same dates are grouped.
+
+The smallest one-sided $p$-value anywhere in the screen is \resMinP. The first Holm threshold is $0.05/1970 \approx 0.0000254$. All adjusted values equal \resNBAPAdj, including the selected NBA result. This procedure addresses the recorded search under the maintained test assumptions \citework{holm}{(Holm, 1979)}. It cannot turn follow-up choices into independent evidence \citework{white}{(White, 2000)}. The corresponding near-even rule in all sports loses 4.33\% on 4,135 games.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/timing.pdf}
-\caption{NBA returns by decision time and team listing}
+\caption{Near-even NBA underdogs across decision times. Each point selects qualifying games anew at that time on the indicated listing. The dotted line marks the original 30-minute decision. The two listings share outcomes and many observations.}
 \label{fig:timing}
-\notes{Each point reclassifies games using the available midpoint and enters one minute later. The dotted rule marks the original 30-minute decision. Overlapping games make these points dependent.}
 \end{figure}
 
-Figure~\ref{fig:timing} compares both team listings. The other team listing returns 14.50\% on 235 observations. Both listings select 225 of the same games. Dropping the best week from the original rule leaves \$14.32 of profit. The 47.5-cent midpoint alone contributes \$10.08 across 56 games. Five minutes before tipoff, the selected underdogs' midpoints average 2.42 cents \emph{below} the all-in entry cost. The gain comes from the distribution of final results.
+Using the other listing (Figure~\ref{fig:timing}) yields 14.50\% on 235 games. Removing the most profitable week from the original sample leaves \$14.32. Removing all games involving the largest contributing team leaves \$11.93. Yet the midpoint five minutes before the listed start is on average 2.42 cents below the all-in purchase cost. The realized gain relies on game outcomes. The earlier historical extension supplies just four additional qualifying games, too few for a meaningful independent test.
 
-In the nine other sports series combined, the same band loses 5.46\% across 3,898 games. An additional pre-July 2025 NBA sample yields just four qualifying games on the original listing. Three win. That disjoint sample is too small to validate the finding.
+\subsection{A matched check on purchase prices}
 
-\subsection{Passive execution in the NBA subsample}
+For 155 of \resNBAFull{} games, an official same-side, non-block purchase of at least one unit occurs from one second after the modeled entry to just before the next minute. The first qualifying timestamp gives the same price as the quoted ask in 152 cases. One timestamp has multiple prices, so I use the highest for the buyer. Repricing those 155 purchases gives \$7.7940 of profit, compared with \$7.7841 at their quoted asks. Taking the most favorable tied price gives \$7.8040.
 
-For 155 of the 237 signals, the official tape contains a non-block underdog purchase of at least one unit at the simulated ask or better, between seconds 1 and 60 after the planned entry. Using the first qualifying same-side purchase of any price in this interval yields \$7.80 on \$77.20 of spend, a 10.11\% return. The remaining 82 games have no qualifying purchase in the interval. Absence of a trade does not imply an empty book.
+The other 82 games account for \$9.1930, or 54.1\% of full-sample profit. Agreement on the matched portion cannot validate those remaining entries. A different trader buying at a similar price also cannot establish the depth available to an extra order.
 
-A resting buyer needs flow from the opposite direction. At the entry bid, only six underdog orders have strict crossing evidence. Three of the six win. The portfolio earns \$0.1712 on \$2.8288 spent, a 6.05\% return on that small amount of capital. Waiving maker fees increases the total to \$0.22. Across all 237 original signals, the strict result is 0.07 cents per opportunity, compared with 7.16 cents under the one-minute ask simulation.
+\section{The economics of a limit order}
+\label{sec:limits}
 
-The six trades also illustrate the difference between cheaper execution and missed opportunities. On those six games, taking the ask earns \$0.0450. Posting improves their total by \$0.1262. The other 231 games account for \$16.9321 of the ask portfolio's gain. Even if all six strict crossings had won, the maximum profit at their bids and fees would have been only \$3.1712.
+A buy limit caps the price per unit. If the order immediately takes an available offer, that quantity can incur taker fees. Post-only instructions reject a marketable order \citework{limits}{(Kalshi, 2026c)}. A resting fill can incur a maker charge, depending on the series. For example, at 50 cents and multiplier one, a direct-member purchase costs 51.75 cents as a taker, 50.44 cents under the modeled fee-bearing maker schedule, or 50 cents with no maker charge \citework{fees}{(Kalshi, 2026b)}.
 
-\subsection{A conditional range for unknown fills}
+\begin{table}[htbp]
+\centering\small
+\caption{A waived fee, an assumed bid execution, and a delayed price cap}
+\label{tab:limits}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{Every pair, return (\%)} & \multicolumn{2}{c}{Delayed cap}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Family & Side & Ask & Free ask & Free bid & Taken & Return (\%)\\
+\midrule
+\tablerows{generated/caps.tex}
+\bottomrule
+\end{tabular*}
+\notes{Free ask removes charges from the original purchases. Free bid gives every order the same entry book's bid without a fee. The latter assumes certain execution. The cap takes the entry ask only if it is at or below the earlier decision bid. Idle observations have zero profit and zero spend.}
+\end{table}
 
-Let $C$ contain the strict crossings and $T$ the touch-only observations. Write $v_i=Y_i-L_i-f_i^M$ for settlement profit at an order's bid. Conditional on executing every $i\in C$, none outside $C\cup T$, and any subset of $T$, total portfolio profit $V$ obeys
+In Table~\ref{tab:limits}, waiving taker fees raises the sports underdog return to 0.27\%. Granting every buyer the bid without a fee raises it to 4.77\%. Both calculations retain all paired observations. An actual price constraint changes who trades. A price cap applied after one minute admits just 243 of \resGames{} underdog purchases. Those purchases lose \$9.91, or 11.81\% of their spend. The cap conditions on prices having moved sufficiently toward the buyer. It does not simulate an order waiting in the book during that minute.
+
+\subsection{What the trade tape reveals}
+
+For a resting bid at $b_i$, write $D_i$ for credited quantity, $Y_i$ for the chosen side's payout, and $g_i$ for the one-unit maker charge. Under a binary full-or-idle rule,
 \begin{equation}
-\sum_{i\in C}v_i+\sum_{i\in T}\min(0,v_i)
-\ \leq V\leq\
-\sum_{i\in C}v_i+\sum_{i\in T}\max(0,v_i).
+ \frac{1}{N}\sum_i D_i(Y_i-b_i-g_i)
+ = \bar D\,\bar X + \frac{1}{N}\sum_i (D_i-\bar D)(X_i-\bar X),
+ \quad X_i=Y_i-b_i-g_i.
+ \label{eq:cov}
 \end{equation}
-The endpoints follow by including only losing or only winning touches. These algebraic bounds depend on the stated fill restrictions. They cannot bound an actual order if the admission assumption fails or trading behavior changes.
+The fill rate determines only the first term of~\eqref{eq:cov}. If fills come disproportionately when the outlook worsens, the covariance can erode the benefit of the better price.
 
-The NBA sample has 152 touch-only cases. Crediting all of them gives \$10.87 in total profit. With unknown selection the conditional range is $[-\$32.72,\,+\$43.75]$. The width of this range explains why a low posted fee cannot establish the value of resting.
+I classify opposite-initiated, non-block trades of at least one unit in the proposed side's price convention. A \emph{crossing} is a trade strictly below the hypothetical bid. A \emph{touch} is a trade exactly at that bid with no qualifying crossing. I credit one unit at the posted price only for crossings in the first scenario. A strict crossing is informative conditional on admission, priority, and unchanged order flow. It is neither a recorded fill nor an unconditional lower bound on profit. In the one-second sports snapshots, seven side-specific attempts without a qualifying print have a sampled later ask at or below the limit. Price changes between sampled times and the handling of small trades are additional sources of ambiguity.
 
-\subsection{Selection across many tests}
+\begin{table}[htbp]
+\centering\small
+\caption{Resting bids with execution credit restricted to strict crossings}
+\label{tab:passive}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+Sample & Side & Signals & Reject & Touch & Cross & Net (\$) & Free (\$) & Cents\\
+\midrule
+\tablerows{generated/execution.tex}
+\bottomrule
+\end{tabular*}
+\notes{Cents are net per original signal, including idle orders. Free sets the modeled maker fee to zero at the same crossings. Touch excludes crossing orders. The residual count lacks qualifying evidence. Sports times are minutes relative to the archived start. The samples overlap. Entry clocks and tape windows are specified in Appendix~\ref{app:execution}.}
+\end{table}
 
-Of 1,970 overlapping comparisons, 348 have positive full-sample profit. The NBA band alone meets the other screening criteria before the multiple-testing adjustment. Its last 81 games span 14 weeks. The marginal 95\% interval is $[2.70,18.61]$ cents per contract and the unadjusted one-sided $p$-value is 0.0113. The Holm-adjusted value is 1.00. The smallest unadjusted $p$-value in the search, 0.00551, exceeds the first rejection threshold of $0.05/1{,}970$. The subgroup was identified after examining the late results, so those results are exploratory.
+Only six of \resNBAFull{} NBA underdog bids show crossings (Table~\ref{tab:passive}). Crediting all six earns \$0.1712, or 0.072 cents per original signal. Waiving the maker fee raises the total to \$0.22. The weekly 95\% interval for modeled cents per signal is $[-0.91,1.09]$. Allowing any subset of the six crossings to fill, while keeping all touches idle, gives a range of $[-\$1.3944,\$1.5656]$.
 
-\section{Robustness and limitations}
-\label{sec:robustness}
+The Bitcoin supplement shows why admission matters. With synchronous admission, the 201 favorite bids earn \$4.6640 in the crossing scenario. A daily interval for profit per signal spans $[-2.38,7.48]$ cents. On the 186 windows with an indicative two-sided price from first-second trades, applying an arrival check reduces the number of credited favorite bids from 130 to 77 and underdog bids from 125 to 64. The 77 favorite crossings earn \$5.2360. The paired gain relative to buying every corresponding ask has an interval of $[-3.25,5.65]$ cents per signal. The indicative prices are trades, so this calculation remains sensitive to unobserved quotes.
 
-A historical ask can be stale or small. Requiring another usable quote one minute later may also select more liquid contracts. At the original clock, 24,466 sports decisions have a usable signal. Of these, 2,355 lack an entry quote one minute later. Taking the decision ask for all valid signals leaves both portfolios negative in every family (Table~\ref{tab:robustness}).
+\subsection{A fixed number of executions}
 
-\begin{table}[!htbp]
+Suppose all strict crossings execute, giving total profit $B$, while exactly $h$ of $m$ touch-only orders execute. Sort their hypothetical one-unit net payoffs as $x_{(1)}\leq\cdots\leq x_{(m)}$. The smallest and largest possible totals are
+\begin{equation}
+ L(h)=B+\sum_{j=1}^{h}x_{(j)},\qquad
+ U(h)=B+\sum_{j=m-h+1}^{m}x_{(j)}.
+ \label{eq:bounds}
+\end{equation}
+Replacing any selected payoff by a smaller omitted payoff weakly lowers the sum. Repeating the exchange gives $L(h)$, and reversing it gives $U(h)$. Both endpoints are attainable under unrestricted choice of the $h$ credited orders. Actual priority can impose tighter restrictions on these allocations.
+
+\begin{figure}[htbp]
 \centering
-\caption{Returns under alternative definitions of exposure, percent}
-\label{tab:robustness}
-\small
+\includegraphics[width=\linewidth]{figures/frontier.pdf}
+\caption{Total net dollars compatible with a given share of touches executing. Filled and open markers give the least and most favorable allocations. Each decile maps to the nearest whole count. Lines connect evaluated points. The dashed reference is zero. Vertical scales differ.}
+\label{fig:frontier}
+\end{figure}
+
+In Figure~\ref{fig:frontier}, crediting 76 of \resNBATouches{} NBA touches gives extreme totals of $-\$29.22$ and \$40.25 under equation~\eqref{eq:bounds}. Crediting all 152 produces \$10.867. At least 133 touches must be credited for the least favorable allocation to stay positive at every higher count. This result depends on crediting all six crossings. In Bitcoin, where 139 favorite bids cross, even 14 additional touches can change the sign of total profit. Neither a high crossing count nor a zero maker charge settles the allocation question.
+
+\section{How much volume can reach a new order?}
+\label{sec:depth}
+
+I reconstruct full displayed depth for the alphabetically first team listing in \resFootGames{} NFL games from September through November 2026. Availability of recorded depth defines this separate sample. It includes one fractional settlement. The \citework{kac}{KacData (2026)} replay processes \resMessages{} messages in \resFootFiles{} ticker-day files. All closing snapshots agree with the reconstructed books. This is an internal check on replay consistency because the vendor builds these snapshots from its own stream.
+
+At the primary 30-minute decision, the minute panel contains \resFootExact{} of the \resFootGames{} games. Every overlapping observation matches both bids and asks at both clocks. The full depth sample has at least one displayed contract at the relevant ask for both directions at the nominal entry and at delays of 250 milliseconds and 1, 5, and 30 seconds. None of those sampled delays changes the ask in this cohort. Favorite and underdog returns are $-1.14$\% and $-9.03$\%. The much higher quote coverage than in Table~\ref{tab:depth} shows why selection cannot be generalized from a single archive.
+
+\subsection{A necessary condition under displayed priority}
+
+The matched five-minute trade archives begin one minute after signals 60 and 15 minutes before the listed start. For each signal I choose a side once, wait a minute, and post at that side's then-current best bid. The order arrives after 250 milliseconds in the baseline and remains active for 60 seconds. The book at arrival determines whether the instruction would cross. I treat subsequent additions at the price as behind the new order.
+
+Let $Q$ be the quantity already ahead at admission, $A$ the cumulative opposing trade quantity at the bid, and $R$ all gross reductions of the displayed quantity at that price during the active interval. Use the same units for all three. In the absence of lower-price trades, a new order of size one under displayed price--time priority can receive at most
+\begin{equation}
+ d^{\max}=\min\{1,A,(R-Q)_+\}. \label{eq:queue}
+\end{equation}
+To see why, assume the feeds are complete and synchronized, each execution at the price reduces displayed size, admission succeeds, and inserting the order leaves subsequent order flow unchanged. At most $R-A$ of the reductions can be cancellations ahead of the new order. Even allocating every one of these cancellations to the queue ahead leaves at least $(Q-(R-A))_+$ ahead for the observed trades to clear. The residual volume is bounded by equation~\eqref{eq:queue}. If $A>R$, the maintained reconciliation fails and I leave the full unit unidentified. No below-bid trades occur in the baseline football windows. The bound is an outer limit and need not be attainable in the observed order of messages.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Observed volume and potential execution behind displayed depth}
+\label{tab:queue}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrr@{}}
+\toprule
+ & & & & \multicolumn{3}{c}{Execution scenarios} & \multicolumn{2}{c}{Displayed priority}\\
+\cmidrule(lr){5-7}\cmidrule(l){8-9}
+Lead & Side & At bid & $Q$ (000s) & Back & Front & Net (\$) & Possible & Net range (\$)\\
+\midrule
+\tablerows{generated/queue.tex}
+\bottomrule
+\end{tabular*}
+\notes{Each row contains \resFootGames{} alternatives at 250 ms transit. At bid counts signals with any opposing volume at the posted price. $Q$ is median displayed quantity in thousands of contracts. Back credits trades after exhausting displayed size with no cancellation credit. Front credits the first unit of opposing volume. Net belongs to Front. Possible counts opportunities with a positive cap in equation~\eqref{eq:queue}. The last column allows zero to the cap in hundredths of a contract, with modeled maker fees.}
+\end{table}
+
+At 15 minutes, opposing trades reach 148 underdog bids (Table~\ref{tab:queue}). The median displayed quantity ahead is about 1.28 million contracts. In all 168 cases, trade volume alone falls short of clearing the displayed queue. Even allowing every feasible cancellation to remove orders ahead leaves only two opportunities with positive capacity. Both lose if credited one full unit. The 60-minute favorite sample contains one potential winner, so a universally negative payoff does not follow from a large queue.
+
+\subsection{Clock alignment and independent size checks}
+
+A second recorder, \citework{eye}{Kalshi Eye (2026)}, supplies top-of-book changes on October 25, 2026. For 12 tickers, I match the latest quote received no later than each of 280 replay checkpoints. All best prices agree, while displayed sizes on both sides agree at 267 checkpoints. The 46 side-specific attempts at baseline arrival have identical initial queue sizes across sources. The execution bounds for those attempts are unchanged. These are repeated measurements within one day.
+
+
+The depth clock records receipt by the vendor. Trade timestamps come from the exchange. Shifting the trade window 250 milliseconds earlier or later while holding the depth path fixed produces seven or eight unreconciled 15-minute underdog observations. Giving each such observation capacity for a full unit widens the respective net ranges to $[-\$2.37,\$1.18]$ and $[-\$2.79,\$1.27]$. With one-second transit and no clock shift, one 15-minute favorite observation fails reconciliation. Clock alignment is consequential. Neither feed confirms which hypothetical bids would have executed.
+
+\section{Conclusion}
+
+Sports underdogs in this sample win more often than their average midpoint suggests. Almost all of that advantage disappears at the ask. The smaller cash loss on the cheaper side does not translate into a higher return on spend. The other three market families also show negative pooled returns in both directions.
+
+Perfect price agreement on the overlap can conceal consequential omissions. At the bid, even frequent trades leave little room behind a large queue. Counting gross reductions alongside trades puts a limit on how much of that flow could have reached a new order.
+
+The results measure payoffs without a risk-factor model or funding costs. They establish neither a behavioral cause nor risk-adjusted alpha. The selected NBA result needs a prospective test. Actual execution requires evidence on order acknowledgments, cancellations, and partial fills.
+
+\clearpage
+\appendix
+\linespread{0.99}\selectfont
+\section{Screening and statistical inference}
+\label{app:inference}
+
+\subsection{Calendar conventions}
+
+The primary calendar is the archived start date in UTC for sports, the opening date for cryptocurrency, and the date of the specified local decision for the remaining contracts. All brackets for an event share a calendar assignment. The within-series date split uses zero-indexed positions $\lfloor D/2\rfloor$ and $\lfloor 0.7D\rfloor$ among $D$ sorted eligible dates before quote filtering. The last settlement of an earlier event must precede the first decision in the next period. Purged events remain in full-sample descriptions. The common-cutoff comparison uses the actual decision timestamp and drops earlier events that remain unsettled at the cutoff.
+
+The bootstrap resamples occupied blocks with replacement and keeps every observation in each selected block. The original marginal intervals use dates for spans below 56 days and weeks otherwise. I group the passive scenarios by UTC date of the bid, applying the same 56-day convention. Paired sensitivity intervals use each stated block length. The fortnight definitions combine Monday weeks in both possible nonoverlapping alignments. No interval is reported with fewer than four occupied blocks. Repeated teams, tournaments, common weather patterns, and serially correlated shocks can create dependence beyond the block width. All intervals are pointwise.
+
+\subsection{The tested family}
+
+For each series and pooled family, clock, and direction, I evaluate the unconditional rule, disjoint five- and ten-point favorite bands, and a positive-volume filter with a spread no wider than one cent. For temperature and index products I also choose the available midpoint closest to 50 cents within an event at the decision. A missing later quote leaves that signal idle in the selection process. The screen estimates profit on paired entries. A band is included if it contains a late pair. Bands are lower-inclusive on the favorite scale. The underdog intervals in Figure~\ref{fig:bands} follow by complementation.
+
+Let $P_b$ and $n_b$ be net cents and contract count in block $b$, $G$ the number of occupied blocks, $N=\sum_b n_b$, and $\hat\mu=\sum_b P_b/N$. The score standard error and directional test are
+\begin{equation}
+ \widehat{\mathrm{se}}(\hat\mu)=\frac{1}{N}
+ \sqrt{\frac{G}{G-1}\sum_b(P_b-n_b\hat\mu)^2},
+ \qquad p=1-F_{t_{G-1}}\!\left(\frac{\hat\mu}{\widehat{\mathrm{se}}(\hat\mu)}\right).
+\end{equation}
+The reference distribution is approximate. The one-sided alternative is positive mean profit. I assign $p=1$ with fewer than five wins, fewer than five losses, fewer than four blocks, or negligible variance. Of the \resNumberOfTests{} comparisons, \resScoreTests{} have computable scores and 340 use the conservative default. The ten calibration tests substitute payout less midpoint and use both tails.
+
+Holm's step-down procedure multiplies the $j$th smallest raw value by $M-j+1$ for $M$ tests, takes the running maximum, and caps it at one. A rule must also earn positive profit in all three periods. The late period must have at least 50 events, four blocks, a positive lower interval endpoint, profits at the standard fee and under a one-cent stress, and less than half its profit from any one week.
+
+\clearpage
+\section{Costs, missing entries, and exposure}
+\label{app:fees}
+
+Dated series changes, waivers, and available overrides supplement the fee schedule. The MLB multiplier falls to 0.5 on August 7, 2026, and returns to one on December 14. The working convention applies the discount before the listed start and recorded event overrides thereafter. With a uniform multiplier of one, the two MLB portfolios lose \$111.19 and \$51.60. Using cents throughout gives negative returns for every unconditional series and side. At direct-member precision throughout, both pooled sports portfolios still lose. The effective intraday rounding transition and all individual account terms cannot be reconstructed.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Cash bounds when the side is known and the entry quote is missing}
+\label{tab:missing}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Family & Side & Missing & Winners & Paired (\$) & Lower (\$) & Upper (\$)\\
+\midrule
+\tablerows{generated/bounds.tex}
+\bottomrule
+\end{tabular*}
+\notes{The winner count refers only to missing entries. Each side's realized payout is known whenever the decision quote determines a direction. The last two columns apply equation~\eqref{eq:missing} to total dollars. Missing decision quotes are outside these bounds.}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Alternative exposures and calendar conventions, returns in percent}
+\label{tab:robust}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
 \toprule
-Family & Side & Immediate & \$1 budget & Common dates & One bracket\\
+Family & Side & Immediate & \$1 budget & Last 30\% & One bracket\\
 \midrule
 \tablerows{generated/robustness.tex}
 \bottomrule
 \end{tabular*}
-\notes{Immediate includes valid decisions without a later quote. The budget allows the largest whole-contract quantity costing at most \$1 including fees and assumes depth at that price. Common dates use the last 30\% of observed trading dates pooled within each family. One bracket selects the closest midpoint to 50 cents per event at decision time, with no replacement after a failed entry.}
+\notes{Immediate uses all valid untied decision asks. The budget purchases the greatest whole quantity affordable at the quoted price including a single order fee. Quantity at that price is assumed. Last 30\% uses the last portion of pooled observed dates within a family, a different check from the October 22 cutoff. One bracket uses the closest available decision midpoint to even odds.}
 \end{table}
 
-Two timing changes leave the pooled sports results negative. Five minutes before the listed start, returns are $-4.48$\% for favorites and $-4.75$\% for underdogs. At 45 minutes after the listed start they are $-3.58$\% and $-11.82$\%, respectively. The latter clock does not verify the state of play. The groups at different clocks overlap, so their profits are not additive.
+\begin{table}[htbp]
+\centering\small
+\caption{Cash exposure for the one-unit portfolios}
+\label{tab:risk}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Family & Side & Spend & Profit & Drawdown & Peak open cost & Hours\\
+\midrule
+\tablerows{generated/risk.tex}
+\bottomrule
+\end{tabular*}
+\notes{Dollar amounts except the median holding time in hours. Drawdown uses cumulative net cash at settlement, combining simultaneous settlements. Peak open cost sums entry debits on outstanding positions with changes at the same second netted together. Both ignore intraday marks, collateral offsets and borrowing limits.}
+\end{table}
 
-\newpage
-\subsection{Limitations}
+Tables~\ref{tab:robust} and~\ref{tab:risk} report exposure checks. Five minutes before the start, sports returns are $-4.48$\% for favorites and $-4.75$\% for underdogs. At 45 minutes after, they are $-3.58$\% and $-11.82$\%. These overlapping clocks enter the search and their profits cannot be added. A two-minute delay on the 20,043 primary sports pairs with the extra quote changes underdog net from $-\$315.61$ to $-\$315.90$. Comparing only common observations separates the price change from attrition.
 
-The observed prices reflect trading costs, selection into listed markets, market making and information arrival. The results cannot identify overconfidence, fan loyalty or another behavioral mechanism. Final schedules can include revisions. Delay improves the separation between decision and execution, but no candle verifies order size or acceptance. The matched trade samples cover a small fraction of the original universe.
+\section{Execution windows and replay details}
+\begingroup\small
+\label{app:execution}
 
-Daily or weekly blocks preserve dependence within each block. Serial dependence across blocks, playoff series, repeated opponents and concurrent market shocks can still distort uncertainty. Missingness is particularly important for indices, where only 18.49\% of otherwise eligible observations have usable paired quotes.
+For the one-second archive, submit at the decision bid, check for a marketable order one second later, and count prints in seconds $[2,60)$ after the decision. For the NBA band, use the bid one minute after the decision and count prints in $[1,60)$ after that entry, assuming synchronous admission. For Bitcoin, use the minute-six bid for the side chosen at minute five and count prints in $[2,12)$ after entry. The rotating Bitcoin sample uses October 22--24 and November 20--December 3, 2026 UTC. With opening Unix timestamp $t$, the stored intervals satisfy $\lfloor t/900\rfloor\bmod8=\lfloor t/86400\rfloor\bmod8$. The arrival proxy uses the latest price for each aggressor direction in the first second and requires an uncrossed implied book.
 
-\section{Conclusion}
+The crossing tests require an explicit non-block flag and an opposite aggressor. NO prices are in units of the NO contract. I apply $0.0175 M p(1-p)$ as the maker fee for NBA and men's college basketball, NHL hockey, and NFL football. The women's college series and Bitcoin use a zero maker rate. The fees use the archived series classifications. Each sports time has a separate tape. An absent file fails the replay. Saved records cannot independently certify completeness of the original feed.
 
-The sports sample supports a limited version of the motivating hypothesis. Underdogs win more often than their average midpoint implies. Little of that difference remains at the ask, and modeled fees turn it into a loss. The data do not establish a profitable blanket rule in either direction. The near-even NBA result merits a future test with the price band and decision time fixed before the first game. A credible test of passive execution would also record submission, acceptance, position in queue where available, partial fills and every missed order.
+For football, each full snapshot replaces the book and each signed delta updates one side at one price. I process vendor file order with the running maximum of local receipt timestamps, so three backward steps cannot move subsequent information into an earlier decision. I aggregate opposing volume, including fractions, strictly after admission and before the modeled cancellation. The 60-second active window assumes the same outbound delay for posting and cancellation. An intervening snapshot reset would invalidate queue tracking. No reset or post-only rejection occurs in the baseline windows. Cash bounds enumerate hundredths up to the admissible capacity, rounding the debit up and proceeds down at the modeled precision. The exercise does not observe private priority or the fee path on individual split fills.
 
-\clearpage
-\appendix
-\section{Inference and replication details}
-\label{sec:inference}
-
-\subsection{Calendar split and multiplicity}
-
-For each series, order distinct eligible event dates in UTC before inspecting returns. Boundaries use zero-based indices $\lfloor 0.50D\rfloor$ and $\lfloor 0.70D\rfloor$ for $D$ dates. All siblings stay together. An earlier event whose last settlement reaches the next period's first decision is excluded from that earlier period and retained in the full sample. Combined late results pool series-specific partitions. No forecasting model is fitted.
-
-The screen includes both sides, individual series and family pools, alternate times, five- and ten-point price bands, a one-cent-or-narrower spread with positive decision-minute volume, and one-bracket checks. It counts cells with a later observation. The original design was written locally before scoring. It was not independently registered. The new price-cap and passive diagnostics are descriptive extensions.
-
-For profits $x_i$, let $P_g$ and $n_g$ denote the sum and count in each of $G$ calendar blocks, with $N=\sum_g n_g$. The standard error for the mean uses the cluster score
-\begin{equation}
-\widehat{\mathrm{se}}(\bar{x})=
-\frac{1}{N}\sqrt{\frac{G}{G-1}\sum_{g=1}^{G}(P_g-n_g\bar{x})^2}.
-\end{equation}
-Each one-sided test uses a $t_{G-1}$ reference and applies \citework{holm}{Holm's (1979)} step-down correction across the search. Groups with fewer than five wins or losses, too few blocks, or unusable variance cannot qualify as significant. Cluster inference can be fragile with few blocks \citework{cameron}{(Cameron and Miller, 2015)}. Reporting the best return alone would ignore the search problem \citework{white}{(White, 2000)}.
-
-Percentile intervals resample complete Monday-based weeks with replacement if the date span is at least 56 days and complete days otherwise. Each draw recomputes the ratio of summed profits to summed counts. These intervals describe each estimate separately. The screen requires net gains in each period, at least 50 late events across at least four blocks, a positive late lower bound, positive late results at standard fees and with one extra cent, and no single week supplying half the late profit. A 5\% family-wise significance threshold applies after the Holm adjustment.
-
-\subsection{Historical charges}
-
-The model uses whole-cent debit rounding before July 7, 2026 and \$0.0001 thereafter for direct members. The MLB series multiplier fell to 0.5 on August 7, 2026 and returned to 1 on December 14. Settled events can show an override without its effective history. The replay uses the discount pregame and available overrides after the listed start. Both MLB sides lose at a uniform 1x rate. Maker classifications use the preserved series metadata. The tables also report zero-fee scenarios because historical fee receipts are unavailable.
-
+\endgroup
 \clearpage
 \section{Results by market series}
-\label{sec:series}
-
-Table~\ref{tab:series} reports each series at its primary decision time. Each count applies to both portfolios. The final period uses the last 30\% of eligible dates within that series.
-
+\label{app:series}
 \begin{table}[!ht]
-\centering
-\caption{Primary decisions across all 27 series}
-\label{tab:series}
-\footnotesize\renewcommand{\arraystretch}{1.10}
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\caption{Primary returns by series, percent of cumulative spend}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-&\multicolumn{3}{c}{Full sample}&\multicolumn{3}{c}{Final dates}\\
+&\multicolumn{3}{c}{Full sample}&\multicolumn{3}{c}{Late dates by series}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
-Series & $N$ & Fav. (\%) & Und. (\%) & $N$ & Fav. (\%) & Und. (\%)\\
+Series & Pairs & Favorite & Underdog & Pairs & Favorite & Underdog\\
 \midrule
 \tablerows{generated/series.tex}
 \bottomrule
 \end{tabular*}
-\notes{Series start and end dates differ. The accompanying series table records their first and last paired observations. The primary clocks are 30 minutes before the listed game start, five minutes after crypto opens, 10 a.m. local for daily highs and 1 p.m. Eastern for index contracts.}
+\notes{Each row uses its family's primary decision. Series within a family differ in the dates covered. Range contracts and threshold contracts can reference the same underlying index. Individual series returns are descriptive.}
 \end{table}
 
 \clearpage
-\section{Execution checks and data access}
-\label{sec:replication}
-\begingroup\linespread{1.0}\selectfont
+\section{Data availability and research disclosure}
 
-\subsection{Order-book and trade evidence}
+\paragraph{Reproduction.}
+The analysis package includes source code, derived tables, an input specification, and synthetic tests. A fresh replay reconstructs \resPairCount{} pairs across all clocks. A separate pass checks each pair against stored quotes, market identity, official settlement, and trading times, and recalculates its fees using decimal arithmetic. Range payouts and the monotonicity of index thresholds are checked across 3,992 temperature and index events. Two fractional Miami temperature settlements are excluded from the binary comparison.
 
-A quote is usable only when the two sides are present, positive, below one dollar, and strictly ordered. For the independent sports check, both the recorded best price and the first level of the depth ladder must agree and show positive size. Of the 229 usable one-second observations 30 minutes before a game, 198 also have a matched 60-second check against the exchange candles. Both decision and later bids and asks agree exactly for all 198. At the one-second ask, favorites lose 2.05\% on spend and underdogs lose 9.67\%. The comparison validates prices on this subset, with no guarantee of execution.
+The aggregate package includes 172 family-week observations with midpoint sums, wins, asks, and modeled fees. These allow the primary means, paired weekly and fortnightly intervals, and return comparisons to be reconstructed. The search table supplies integer score statistics for the late tests and the components of each screening decision. Reproduction from an equivalent raw snapshot requires authorized access to the underlying sources. The research package omits raw market histories and event-level ledgers. Source-class checksums identify the vintage used here.
 
-Official trade records supply aggressor side, trade size, time and block classification. A seller of YES appears as a taker of NO. Trade prices are converted to the units of the proposed bid before testing for a strict crossing. The analysis excludes blocks, unclassified trades and individual prints below one whole contract. It never treats candle highs, lows or queue shrinkage as execution evidence.
+\paragraph{Future evaluation.}
+An internal plan dated December 19, 2026 separates one prospective NBA test from this study. It applies the fixed near-even underdog rule to originally scheduled starts from December 21, 2026 through June 30, 2029 UTC. It requires a contemporaneous roster, recorded depth, inclusion of idle triggers, and official fractional or refunded settlements. The plan specifies one final test with at least 200 triggers, 30 occupied weeks, and 95\% decision coverage, together with a one-cent cost stress. The plan has no results in this paper and has not been externally registered.
 
-The Bitcoin supplement uses October 22--24 and November 20--December 3, 2026 UTC. A window with opening timestamp $t$ is eligible if $\lfloor t/900\rfloor \bmod 8 = \lfloor t/86400\rfloor \bmod 8$. This rotation comes from an earlier local collection. A sensitivity requires a noncrossed pair of last opposite-direction transaction prices in the first second. It excludes 15 windows and classifies 55 favorite attempts as marketable among the remaining 186. The paired difference between the strict and taker scenarios then has a 95\% interval of $[-3.25,5.65]$ cents per signal. Trade prices are an imperfect substitute for the arrival book.
+\paragraph{Status.}
+This is a working paper for author review. Research-use and public-disclosure permissions are pending. No orders were sent. The author proposed the research question. OpenAI Codex assisted with analysis design, programming, checks, interpretation, drafting, and typesetting. The manuscript has not been peer reviewed.
 
-\subsection{Reproducibility}
-
-The accompanying code reconstructs 147,344 paired contract-time observations, of which 64,993 correspond to primary clocks. It independently checks the accounting identity on every row and matches 174 stratified records to source quotes and settlements. Weather brackets and index ranges were checked for payouts summing to one dollar. Two Miami contracts with partial settlements were excluded. Threshold outcomes were checked for monotonicity by strike.
-
-The repository contains analysis code, aggregate results, figure and table generators, and tests on synthetic observations. The underlying histories and event-level ledgers are excluded. The 172 weekly aggregates reproduce all eight primary means and their bootstrap intervals. The search table supports a separate recalculation of the Holm adjustment. A complete re-estimation requires authorized access to equivalent historical inputs. The data vintage and input schemas are documented in the repository.
-
-\subsection*{Research disclosure}
-
-This working paper uses simulated orders only. The author proposed the research question. OpenAI Codex assisted with implementation, numerical checks, interpretation, drafting and typesetting. The paper has not undergone peer review.
-
-\endgroup
 \clearpage
 \phantomsection
 \addcontentsline{toc}{section}{References}
 \section*{References}
 \begingroup
 \small
-\setlength{\parskip}{0.55em}\raggedright
+\linespread{0.95}\selectfont
+\setlength{\parskip}{0.29em}\raggedright
 \reference{burgi}{Bürgi, Constantin, Wanying Deng, and Karl Whelan. 2026. “Makers and Takers: The Economics of the Kalshi Prediction Market.” \emph{CESifo Working Paper} 12122. \linkdoi{10.65864/s9kc4p0b7t}.}
 \reference{cameron}{Cameron, A. Colin, and Douglas L. Miller. 2015. “A Practitioner's Guide to Cluster-Robust Inference.” \emph{Journal of Human Resources} 50(2), 317--372. \linkdoi{10.3368/jhr.50.2.317}.}
 \reference{foucault}{Foucault, Thierry. 1999. “Order Flow Composition and Trading Costs in a Dynamic Limit Order Market.” \emph{Journal of Financial Markets} 2(2), 99--134. \linkdoi{10.1016/S1386-4181(98)00012-3}.}
+\reference{glasson}{Glasson, Joseph. 2026. “Prediction Market Calibration across Forecast Horizons: Politics, Sports and Trading Costs.” \emph{SSRN working paper}, November 8. \linkdoi{10.2139/ssrn.7683871}.}
 \reference{holm}{Holm, Sture. 1979. “A Simple Sequentially Rejective Multiple Test Procedure.” \emph{Scandinavian Journal of Statistics} 6(2), 65--70. \href{https://www.jstor.org/stable/4615733}{JSTOR 4615733}.}
 \reference{lo}{Lo, Andrew W., A. Craig MacKinlay, and June Zhang. 2002. “Econometric Models of Limit-Order Executions.” \emph{Journal of Financial Economics} 65(1), 31--71. \linkdoi{10.1016/S0304-405X(02)00134-4}.}
+\reference{manski}{Manski, Charles F. 1989. “Anatomy of the Selection Problem.” \emph{Journal of Human Resources} 24(3), 343--360. \linkdoi{10.2307/145818}.}
 \reference{moshrefi}{Moshrefi, Niusha. 2026. “Prices, Probabilities, and Parlays: Systematic Bias in Sports Prediction Markets.” \emph{arXiv} 2607.14430, July 15. \linkdoi{10.48550/arXiv.2607.14430}.}
+\reference{shah}{Shah, Darsh. 2026. “Why the Last Trade Is the Wrong Price: Measuring Favorite-Longshot Bias on Kalshi.” \emph{SSRN working paper}, October 14. \linkdoi{10.2139/ssrn.7658058}.}
 \reference{snow}{Snowberg, Erik, and Justin Wolfers. 2010. “Explaining the Favorite--Long Shot Bias: Is It Risk-Love or Misperceptions?” \emph{Journal of Political Economy} 118(4), 723--746. \linkdoi{10.1086/655844}.}
 \reference{white}{White, Halbert. 2000. “A Reality Check for Data Snooping.” \emph{Econometrica} 68(5), 1097--1126. \linkdoi{10.1111/1468-0262.00152}.}
 
 \subsection*{Market data and technical sources}
+\reference{kac}{KacData. 2026. \href{https://kacdata.com/docs/schemas/l2}{Level 2 order book schema}. Historical Kalshi snapshots and signed delta files. Football sample, September--November 2026.}
 \reference{exchange}{Kalshi. 2026a. \href{https://docs.kalshi.com/getting_started/historical_data}{Historical data and cutoff definitions}, \href{https://docs.kalshi.com/api-reference/events/get-events}{events and milestones}, \href{https://docs.kalshi.com/api-reference/market/batch-get-market-candlesticks}{market candlesticks} and \href{https://docs.kalshi.com/api-reference/historical/get-historical-trades}{historical trades}. API documentation. Data snapshot assembled December 19, 2026.}
 \reference{fees}{Kalshi. 2026b. \href{https://kalshi.com/docs/kalshi-fee-schedule.pdf}{Fee schedule}, effective July 7, and \href{https://docs.kalshi.com/getting_started/fee_rounding}{fee rounding for direct and non-direct members}. Series and event metadata in the study snapshot supplement the published schedule.}
 \reference{limits}{Kalshi. 2026c. \href{https://help.kalshi.com/en/articles/13823811-limit-orders}{Limit orders}, \href{https://docs.kalshi.com/api-reference/orders/create-order-v2}{post-only order instructions} and \href{https://docs.kalshi.com/getting_started/order_direction}{outcome and book-side definitions}. Help Center and API documentation. Accessed December 19, 2026.}
+\reference{eye}{Kalshi Eye. 2026. \href{https://kalshieye.com/data/kalshi/kxnflgame/}{NFL Game (KXNFLGAME), top of book, every change}. October 25, 2026 sample.}
 \reference{archive}{michael3vili. 2026. \href{https://github.com/michael3vili/Kalshi-Sports-Market-Data/tree/aa0d311c2372e99db032e638d48e5a3b096aa64b}{Kalshi Sports Market Data}. One-second depth snapshots. GitHub repository, revision \texttt{aa0d311c2372}. Original source files were verified against the pinned tree.}
 \endgroup
 \end{document}

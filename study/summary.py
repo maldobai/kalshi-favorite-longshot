@@ -182,7 +182,7 @@ def stats(rows, side, scenario, full=False, nrep=REPS):
 
 
 def variants(rows):
-    """All comparisons are fixed before examining net returns."""
+    """Generate the fixed grid for the historical screen."""
     v = defaultdict(list)
     for r in rows:
         halfpoint = r["fav_mid_twice"]
@@ -286,6 +286,19 @@ def evaluate(rows, out):
                     key + ".holdout",
                     False,
                     REPS if len(h) >= 50 or test == "all" else 0,
+                )
+                # Integer sufficient statistics for an independent score-test replay.
+                dates = [r["clock"] // 86400 for r in h]
+                block = defaultdict(lambda: [0, 0])
+                for row, day in zip(h, dates):
+                    period = (day + 3) // 7 if hz["block"] == "week" else day
+                    block[period][0] += 1
+                    block[period][1] += row[side + "_net"]
+                assert len(block) == hz["blocks"]
+                # n times the cluster score is integer in the original cash units.
+                pnl = sum(x[1] for x in block.values())
+                hz["score_ss"] = sum(
+                    (len(h) * cash - count * pnl) ** 2 for count, cash in block.values()
                 )
                 v.update({"hold_" + k: val for k, val in hz.items()})
                 trials.append(v)

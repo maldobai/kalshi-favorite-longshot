@@ -11,8 +11,12 @@ RAW = ROOT / "inputs"
 
 
 def load(path):
+    from .provenance import observe
+
     with gzip.open(path, "rb") as f:
-        return json.load(f)
+        payload = f.read()
+    observe(path, payload)
+    return json.loads(payload)
 
 
 def stamp(s):

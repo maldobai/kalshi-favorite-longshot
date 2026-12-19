@@ -23,11 +23,13 @@ def main():
     out = parser.parse_args().out.resolve()
     if not __debug__:
         parser.error("use Python with assertions enabled")
-    if out.is_relative_to(Path(__file__).resolve().parents[1]) or out.is_relative_to(
-        ROOT
-    ):
+    roots = [Path(__file__).resolve().parents[1], ROOT]
+    for name in ("STUDY_NFL", "STUDY_BTC_TAPE", "STUDY_QUOTES"):
+        if os.environ.get(name):
+            roots.append(Path(os.environ[name]).resolve())
+    if any(out.is_relative_to(root) for root in roots):
         parser.error(
-            "Use a private output directory outside the code and source archive"
+            "Use a private output directory outside the code and all source archives"
         )
     if not (ROOT / "inputs/cutoff.json.gz").exists():
         parser.error(
@@ -41,6 +43,10 @@ def main():
     run(out)
     check(out)
     verify(out)
+    from .provenance import observe, checkpoint
+
+    observe(ROOT / "DESIGN.md", (ROOT / "DESIGN.md").read_bytes())
+    checkpoint(out)
 
 
 if __name__ == "__main__":

@@ -1,2 +1,2 @@
-n,at_or_better,spend,pnl,roi_pct
-155,155,77.196,7.804,10.109332089745582
+n,at_or_better,same_first,conflicting_first,tie_favorable_pnl,matched_spend,matched_pnl,unmatched_n,unmatched_spend,unmatched_pnl,spend,pnl,roi_pct
+155,155,152,1,7.804,77.2159,7.7841,82,40.807,9.193,77.206,7.794,10.0950703313214

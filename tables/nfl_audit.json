@@ -1,0 +1,22 @@
+{
+  "clock_backsteps": 3,
+  "closing_verified": 191,
+  "eligible_pre30": 168,
+  "exact": 166,
+  "files": 191,
+  "games": 168,
+  "matched": 166,
+  "messages": 76625744,
+  "nonbinary": 1,
+  "second_recorder": {
+    "tickers": 12,
+    "matched": 280,
+    "prices": 280,
+    "prices_and_sizes": 267,
+    "side_attempts": 46,
+    "different_size": 0,
+    "different_back": 0,
+    "different_cap": 0
+  },
+  "without_pair": 2
+}
