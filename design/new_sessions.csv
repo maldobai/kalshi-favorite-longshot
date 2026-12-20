@@ -1,0 +1,15 @@
+venue,date,file,bytes,url,close_et
+Nasdaq,20191018,S101819-v50.txt.gz,3951201663,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S101819-v50.txt.gz,16:00
+BX,20200302,S030220-v50-bx.txt.gz,1503031926,https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/March%2020/S030220-v50-bx.txt.gz,16:00
+Nasdaq,20210713,S071321-v50.txt.gz,5996745270,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S071321-v50.txt.gz,16:00
+Nasdaq,20210813,S081321-v50.txt.gz,4889328604,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S081321-v50.txt.gz,16:00
+Nasdaq,20251128,S112825-v50.txt.gz,4735308661,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S112825-v50.txt.gz,13:00
+Nasdaq,20251208,S120825-v50.txt.gz,8775891119,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S120825-v50.txt.gz,16:00
+Nasdaq,20251209,S120925-v50.txt.gz,7929915419,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S120925-v50.txt.gz,16:00
+Nasdaq,20251210,S121025-v50.txt.gz,11557662295,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121025-v50.txt.gz,16:00
+Nasdaq,20251211,S121125-v50.txt.gz,10471034001,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121125-v50.txt.gz,16:00
+Nasdaq,20251212,S121225-v50.txt.gz,12551644054,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121225-v50.txt.gz,16:00
+Nasdaq,20251216,S121625-v50.txt.gz,11686489681,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121625-v50.txt.gz,16:00
+Nasdaq,20251217,S121725-v50.txt.gz,12769140400,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121725-v50.txt.gz,16:00
+Nasdaq,20251218,S121825-v50.txt.gz,11852421185,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S121825-v50.txt.gz,16:00
+Nasdaq,20260612,S061226-v50.txt.gz,17894268560,https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/S061226-v50.txt.gz,16:00
