@@ -1,0 +1,11 @@
+# Exploratory comparison of two order rankings
+
+December 20, 2026. This comparison was motivated by [hft-sim, section 7](https://rasmuscodes.github.io/hft-sim/docs/HISTORICAL_DATA.html), a technical note on December 30, 2019. It describes executions at a price different from display and lower reference numbers on apparently younger orders. This is prior evidence, not a finding first made here.
+
+The direct and tag results on the new samples through December 9, 2025 (six main-venue dates and one BX date) have been seen. The numeric ranking has not yet been evaluated in this study. No outcomes on the six remaining December 2025 dates or June 12, 2026 have been seen. Split the results on that basis. This is a secondary investigation with the original sample, window and primary specification unchanged.
+
+For each visible execution with competing orders at the same side and displayed price, form two candidates immediately before execution. One is the earliest still displayed by native insertion sequence. The other is the smallest live unsigned reference number. A replacement changes both sequence and reference. Record how often the candidates disagree, and count executions of each candidate and of neither when they disagree. Count errors of the shared candidate where they agree. Show the same breakdown for executions at and away from the displayed price and for the development venue pairs. Compare against the price and opening diagnostics, retaining every contrary observation. We expect fewer mismatches for numeric rank on main-market executions at display, especially on queues inherited from before 09:35.
+
+The ITCH 5.0 specification describes assignment at receipt. This analysis does not require or establish a universal monotonic numbering rule, true receipt times, a specific order type, or eligibility. Numeric rank is an empirical alternative in reference-level data. It cannot enter an anonymous classifier. It does not resolve priority at undisclosed prices.
+
+Separately, as a sampling sensitivity after inspecting early results, use all eligible joins and shift the one-second sampling grid by 250, 500 and 750 ms, keeping the analysis window fixed and retaining partial bins. These additional counts are exploratory on the entire sample.
