@@ -1,23 +1,23 @@
 cff-version: 1.2.0
 message: "Please cite the working paper when referring to this analysis."
-title: "When Does Message Order Improve Execution Bounds?"
+title: "When Does Displayed Price Identify Queue Priority?"
 type: software
-version: "4.0"
+version: "5.0"
 authors:
   - family-names: Aldobai
     given-names: Mohammed
 keywords:
   - market microstructure
   - queue priority
-  - limit orders
-  - prediction markets
+  - execution price
+  - limit order books
   - partial identification
 preferred-citation:
   type: report
-  title: "When Does Message Order Improve Execution Bounds? Evidence from Nasdaq BX, Nasdaq PSX, and Kalshi"
+  title: "When Does Displayed Price Identify Queue Priority? Evidence from Nasdaq Order Messages"
   authors:
     - family-names: Aldobai
       given-names: Mohammed
   year: 2026
-  version: "4.0"
+  version: "5.0"
   notes: "Working paper for private review. Not peer reviewed."

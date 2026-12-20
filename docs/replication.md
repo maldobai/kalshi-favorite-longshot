@@ -1,6 +1,6 @@
-# Reproducing the study
+# Private supplement and historical replication
 
-There are three verification routes. The included aggregates suffice for the arithmetic, the main statistical comparisons and a complete typeset build. The equity replay uses separately obtained sample archives. The complete replay also requires the original authorized Kalshi and third-party archives. No account is needed to run the code on compatible local inputs. There is no network client for market data.
+For the paper's main empirical results use the [standalone equity guide](equity-replay.md). The instructions here also reproduce the original quote analysis, the earlier order-level benchmark, the supplementary Kalshi replays and their precision checks. The software never connects to a trading account. The historical re-estimation needs separately authorized records.
 
 ## Environment
 
@@ -12,10 +12,10 @@ python3.12 -m venv .venv
 python -m pip install -r requirements.txt
 make demo PYTHON=python
 make verify PYTHON=python
-make paper PYTHON=python
+make supplement PYTHON=python
 ```
 
-The demonstration uses three artificial price paths and prints the resulting queue and cash intervals. The paper build regenerates all table bodies, central estimates and vector figures. The tracked [PDF](../paper/favorites-and-underdogs.pdf) is the author review copy. Font and PDF metadata can vary by system. The text describes this specific sample. Rewriting the narrative for a new sample requires separate review.
+The demonstration uses three artificial price paths and prints the resulting queue and cash intervals. The supplement build recreates the historical price, execution, timing and selection tables for the [supplement](../paper/kalshi-supplement.pdf). The separate make paper target builds the main article. Font and PDF metadata can vary by system. The text describes this specific sample. Rewriting the narrative for a new sample requires separate review.
 
 ## What can be verified from aggregates?
 
@@ -33,28 +33,12 @@ The checker regenerates final decisions from the supplied component flags. It ca
 
 ## Independent equity replay
 
-The main equity findings and the PSX comparison can be rebuilt without any Kalshi records or credentials. The input archives must be obtained separately under the applicable terms. No local paths are hard-coded. The required dates are December 28, 2018, January 30, March 27, May 30, July 30, August 30, October 30 and December 30, 2019, and January 30, 2020.
+The [main replication guide](equity-replay.md) covers the current paper, input digests and the three required equity roots. For the narrower version 4 equity results, the command below checks its eight archived CSVs. This older script treats all executions as service at their displayed price. It is retained for audit. It does not estimate the version 5 methods.
 
-1. Get the nine `YYYYMMDD.BX_ITCH_50.gz` files from the [Nasdaq BX sample directory](https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/).
-2. Obtain the nine corresponding `YYYYMMDD.PSX_ITCH_50.gz` files from the [PSX sample directory](https://emi.nasdaq.com/ITCH/Nasdaq%20PSX%20ITCH/). Use only files named for PSX. Together the 18 compressed files occupy 12,484,212,310 bytes. The reader uses one day of decoded data at a time in local scratch space. The compressed size check is strict. Compare the local SHA-256 values with [itch_sources.csv](../tables/itch_sources.csv). These are study-computed receipts, not publisher attestations.
-3. From the [LOBSTER sample page](https://php.lobsterdata.com/info/DataSamples.php) obtain the five full-session level 10 files for June 21, 2012. Keep the ZIPs intact outside this repository as AAPL.zip, AMZN.zip, GOOG.zip, INTC.zip and MSFT.zip. The [development data table](../tables/tagged.csv) gives each ZIP digest.
-4. Point to those directories and a fresh private work folder. The C++ program uses a little-endian host, C++17 and zlib. The Python stage needs the standard library and NumPy. The default compiler command is `c++`. Set `CXX` to a compiler executable if needed.
+Provide the same nine BX and nine PSX archives, an empty STUDY_WORK outside all sources and the five [LOBSTER sample ZIPs](https://php.lobsterdata.com/info/DataSamples.php) for June 21, 2012 at level ten. Preserve the ZIPs and name them AAPL.zip, AMZN.zip, GOOG.zip, INTC.zip and MSFT.zip under STUDY_LOBSTER.
 
 ```sh
-export STUDY_BX=/path/to/bx
-export STUDY_PSX=/path/to/psx
-export STUDY_LOBSTER=/path/to/zips
-export STUDY_WORK=/path/to/new-equity-work
-make equities PYTHON=python
-```
-
-The target compares eight tables numerically with the release. It independently reconstructs both market states and labelled exposures. Source identity is a separate check. To verify strict bytes for all eight tables including archive receipts, use the following after the target completes.
-
-```sh
-for f in "$STUDY_WORK"/equities/*.csv
-do
-    cmp "$f" "tables/$(basename "$f")" || exit 1
-done
+make prior-equities PYTHON=python
 ```
 
 The original LOBSTER calculation can also run separately. It reproduces the earlier rule used as a comparator in the paper. It does not generate the revised BX and PSX tables.
@@ -65,17 +49,7 @@ python -m study.compare --benchmark tables/tagged.csv /path/to/empty-output/tagg
 python -m study.compare --benchmark tables/tagged_horizons.csv /path/to/empty-output/tagged_horizons.csv
 ```
 
-### Paper to file map
-
-| Evidence | Read from | Recreated by |
-|---|---|---|
-| Two histories with equal totals | Constructed example, Table 1 | [Unit tests](../tests/test_order_sequence.py) |
-| Sampling, methods, paired dates, shorter exposures, Figure 1 | [Exposure flow](../tables/order_flow.csv), [method counts](../tables/order_results.csv), [paired differences](../tables/order_effects.csv) | [Native reader](../study/itch_extract.cpp), [sequence rules](../study/sequence.py), [cohort builder](../study/order_panel.py) |
-| Allocation regimes, date pairs and Figure 2 | [Daily counts](../tables/venue_rates.csv), [matched contrasts](../tables/venue_contrasts.csv), [stock cells](../tables/order_cells.csv) | [Venue comparison](../study/venue.py) |
-| Football and Bitcoin quantities, lifetimes and cash | [Reference bounds](../tables/queue_bounds.csv), [comparison and prefix retention](../tables/path_increment.csv) | [Price paths](../study/paths.py), [credit extrema](../study/priority.py), [aggregation](../study/queue_tables.py) |
-| Historical motivation and fee sensitivities | [Prices](../tables/frictions.csv), [resting scenarios](../tables/passive.csv), [screen](../tables/search.csv) | [Quote replay](../study/replay.py), [tape scenarios](../study/limits.py), [summary](../study/summary.py) |
-
-The [table script](../scripts/tables.py) and [figure script](../scripts/figures.py) read only released aggregates. Derived table bodies and vector graphics are regenerated before compilation. The two proofs and the two-history example appear directly in the manuscript.
+The original tag tables and the additional aggregate checks are documented in [data.md](data.md). New equity outputs are independent of LOBSTER and the restricted event-market files.
 
 ## Full offline replay
 
@@ -96,7 +70,7 @@ make reestimate PYTHON=python
 
 The economic comparison canonicalizes both private ledgers by field name and a sorted multiset of row digests. It keeps duplicate rows and all economic field values. It compares each CSV as a multiset, rounding noninteger summary fields to eight decimal places with ties to even. Integer statistics retain full precision. The inputs.json file, raw ledger bytes, aggregate file digests and equity archive hashes are checked separately from normalized results. The original snapshot calendar, identifiers and schemas are still required.
 
-For exact archived replication on a **fresh** work directory use `make reproduce` instead. It runs the same pipeline and also compares every aggregate file byte for byte, including the source receipts. If a replay has already completed, use `python -m study.compare tables "$STUDY_WORK/tables"` for the economic comparison and `diff -rq tables "$STUDY_WORK/tables"` for strict identity. Equivalent observations serialized with different retrieval metadata can pass the former and fail the latter. Neither mode recreates a historical data entitlement.
+For a strict replay of the current paper and supplement on a **fresh** work directory, additionally set STUDY_FRESH following [the staging guide](equity-replay.md) and use `make reproduce` instead. It runs the same pipeline and also compares every aggregate file byte for byte, including the source receipts. If a replay has already completed, use `python -m study.compare tables "$STUDY_WORK/tables"` for the economic comparison and `diff -rq tables "$STUDY_WORK/tables"` for strict identity. Equivalent observations serialized with different retrieval metadata can pass the former and fail the latter. Neither mode recreates a historical data entitlement.
 
 1. The replay reconstructs 147,344 paired records across all clocks from the primary catalogue. A separate decimal pass checks source identities, opening and closing times, settlement fields, quotes and the arithmetic of each debit.
 2. The depth reader reconstructs both NFL listings in file order. All 382 daily closing snapshots must agree. The path analysis rereads the relevant changes and links trades to reductions. It evaluates two transit times, seven lifetimes and both directions. The Bitcoin day uses a separate recorder. Its detailed book, tape and incident files are read directly from disk. The replay repeats the older receipt cutoff to audit the effect of late updates. See [the paired timing comparison](../tables/bitcoin_timing.csv).
@@ -110,3 +84,6 @@ The [initial price study](original-design.md), [historical audit](revision-desig
 The [seven-day BX design](terminal-design.md) was recorded in revision f9c3b34 before inspection of those scores. It fixes the terminal benchmark, protected-size path rule, conflicts, costs, clocks and calendar summaries. The [matched-venue design](priority-test.md) was recorded in revision bbdeb1c after the seven BX results and before examination of any PSX outcomes or the two extra BX dates. Its comparison reuses the seven initial BX dates. The separate upper and lower tests, the minimum-depth plus last-trade rule, compatibility diagnostic, order-reference diagnostics and depleted marker analysis were exploratory on the original BX sample. Neither design is an external registration.
 
 The separate [NBA protocol](prospective.md) is offline and has no empirical outcomes. Its dated parameter files are unchanged.
+
+
+The 14-date follow-up is documented in the [new design](price-priority-design.md). The main article uses only the new and paired native data. The [mixed rule](mixed-service-addendum.md) predates scoring and the [opening analysis](opening-priority.md) follows the first two new files. The loss sensitivity for incomplete price flags is an exploratory diagnostic.

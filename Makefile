@@ -2,30 +2,37 @@ PYTHON ?= python3
 export PYTHONDONTWRITEBYTECODE := 1
 export MPLBACKEND := Agg
 
-.PHONY: check test verify figures paper reproduce reestimate demo equities
+.PHONY: check test verify figures paper fresh development equities check-events
 check:
-	$(PYTHON) -m study.check
+	$(PYTHON) -S -B -m study.summary_tables
 test:
-	$(PYTHON) -m unittest discover -s tests -v
-verify: test
-	$(PYTHON) -m study.check --bootstrap
+	$(PYTHON) -B -m unittest discover -s tests -v -b
+verify: test check
 figures:
-	$(PYTHON) scripts/tables.py
-	$(PYTHON) scripts/figures.py
+	$(PYTHON) -m scripts.tables
+	$(PYTHON) -m scripts.figures
 paper: figures
 	cd paper && tectonic -X compile --untrusted favorites-and-underdogs.tex
-demo:
-	$(PYTHON) -m study.demo
-equities:
-	@test -n "$(STUDY_BX)" && test -n "$(STUDY_PSX)" && test -n "$(STUDY_LOBSTER)" && test -n "$(STUDY_WORK)" || (echo "Set the four equity paths in docs/replication.md" && exit 1)
-	$(PYTHON) -m study.order_panel --work "$(STUDY_WORK)/scratch" --out "$(STUDY_WORK)/equities"
-	@for table in order_cells order_results order_flow order_effects itch_replay itch_sources venue_rates venue_contrasts; do $(PYTHON) -m study.compare --benchmark tables/$$table.csv "$(STUDY_WORK)/equities/$$table.csv" || exit 1; done
-reestimate:
-	@test -n "$(STUDY_ARCHIVE)" && test -n "$(STUDY_BTC_TAPE)" && test -n "$(STUDY_NFL)" && test -n "$(STUDY_QUOTES)" && test -n "$(STUDY_BTC_BOOKS)" && test -n "$(STUDY_LOBSTER)" && test -n "$(STUDY_BX)" && test -n "$(STUDY_PSX)" && test -n "$(STUDY_WORK)" || (echo "See docs/replication.md for required input paths" && exit 1)
-	$(PYTHON) -m study.replicate --out "$(STUDY_WORK)/main"
-	$(PYTHON) -m study.level2 --out "$(STUDY_WORK)/depth"
-	$(PYTHON) -m study.level2 --mirror --out "$(STUDY_WORK)/mirror"
-	$(PYTHON) -m study.tables --depth "$(STUDY_WORK)/depth" --private "$(STUDY_WORK)/main" --out "$(STUDY_WORK)/tables"
-	$(PYTHON) -m study.compare tables "$(STUDY_WORK)/tables"
-reproduce: reestimate
-	diff -rq tables "$(STUDY_WORK)/tables"
+
+fresh:
+	@test -n "$(STUDY_WORK)" && test -n "$(STUDY_FRESH)" || (echo "Set STUDY_WORK and STUDY_FRESH" && exit 1)
+	$(PYTHON) -m study.price_panels --panel fresh --work "$(STUDY_WORK)/scratch" --out "$(STUDY_WORK)/evidence/fresh"
+	diff -rq evidence/fresh "$(STUDY_WORK)/evidence/fresh"
+development:
+	@test -n "$(STUDY_WORK)" && test -n "$(STUDY_BX)" && test -n "$(STUDY_PSX)" || (echo "Set STUDY_WORK, STUDY_BX and STUDY_PSX" && exit 1)
+	$(PYTHON) -m study.price_panels --panel development --work "$(STUDY_WORK)/scratch" --out "$(STUDY_WORK)/evidence/development"
+	diff -rq evidence/development "$(STUDY_WORK)/evidence/development"
+equities: fresh development
+	$(PYTHON) -m study.summary_tables --root "$(STUDY_WORK)/evidence" --out "$(STUDY_WORK)/evidence/summary"
+	diff -rq evidence/summary "$(STUDY_WORK)/evidence/summary"
+check-events:
+	@test -n "$(STUDY_FRESH)" || (echo "Set STUDY_FRESH" && exit 1)
+	$(PYTHON) -S -B -m study.price_reference
+
+# The complete private repository also carries the historical supplement.
+ifneq ($(wildcard study/supplement.py),)
+include supplement.mk
+else
+.PHONY: reproduce
+reproduce: equities
+endif

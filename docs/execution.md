@@ -1,4 +1,6 @@
-# How to read the execution results
+# Event-market supplement and original equity benchmark
+
+For the current main study see the [equity dictionary](equity-data.md), [new design](price-priority-design.md) and [mixed service model](mixed-service-addendum.md). The first three sections below explain the original single-price comparison for cross-checking version 4. The remaining sections document the [separate Kalshi supplement](../paper/kalshi-supplement.pdf).
 
 ## Observed first fills on U.S. equity venues
 
@@ -15,7 +17,7 @@ Write A for cumulative executions, C for cancellations and other nontrade reduct
 
 The peak includes zero at insertion. To force an extra fill, some interior prefix must have left too little capacity to accommodate the remaining trades without reaching the protected tag. A new exclusion occurs when only cancellations after the last execution carry gross reductions beyond Q. The first-share comparison needs only the two extra statistics once the input events are labelled. Checking coverage, sampling, price tracking and labeling a tape can still require individual messages.
 
-A separate compatibility test follows the smallest amount of earlier stock plus the remaining protected quantity. It cancels older shares first and verifies whether the remaining tag fits. This can flag paths whose lower and upper decisions still agree. The [small-queue tests](../tests/test_order_sequence.py) enumerate feasible share allocations without using the closed-form rule. See Appendix A of the [paper](../paper/favorites-and-underdogs.pdf) for the construction.
+A separate compatibility test follows the smallest amount of earlier stock plus the remaining protected quantity. It cancels older shares first and verifies whether the remaining tag fits. This can flag paths whose lower and upper decisions still agree. The [small-queue tests](../tests/test_order_sequence.py) enumerate feasible share allocations without using the closed-form rule. Appendix A of the [paper](../paper/favorites-and-underdogs.pdf) gives the more general construction. The pure rule treats all volume as ordinary.
 
 ## Costs, contradictions and observed exceptions
 
@@ -29,7 +31,7 @@ Before every minute boundary, the reader takes each best price and puts a marker
 
 ## Hypothetical Kalshi bids
 
-The paper studies an additional bid for one contract behind displayed size at an existing price. The marker does not change the observed book. All evidence concerns a fixed recorded path. It cannot prove an order was admitted, would receive a particular priority, or would leave future orders unchanged.
+The supplement studies an additional bid for one contract behind displayed size at an existing price. The marker does not change the observed book. All evidence concerns a fixed recorded path. It cannot prove an order was admitted, would receive a particular priority, or would leave future orders unchanged.
 
 ## Signal and admission
 

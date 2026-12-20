@@ -1,6 +1,12 @@
-# Data dictionary and provenance
+# Historical archive and supplement dictionary
 
-## Equity exposures and accounting
+The [equity field definitions](equity-data.md) cover the main version 5 results in evidence/fresh, evidence/development and evidence/summary. This file documents the prior study under tables and the supplemental event-market data.
+
+## Added supplementary tables
+
+[time_bins.csv](../evidence/supplement/time_bins.csv) compares Bitcoin lower quantities on the same valid prefixes. Total uses all trading in one interval. The ms columns preserve only the cumulative quantities at the ends of the indicated millisecond bins. Path retains every message. The admission and exposure boundaries are unchanged. [influence.csv](../evidence/supplement/influence.csv) gives the upper total in dollars and the extrema after omitting a single window. The four modes refer to earlier credit, inferior prices alone, buffered inferior prices and joint credit. Positive_drops counts the resulting totals strictly above zero.
+
+## Prior equity exposures and accounting
 
 The [replication guide](replication.md#independent-equity-replay) lists the three archive roots and all filenames. The main calendar is the seven 2019 BX dates. The allocation test adds the common dates in December 2018 and January 2020 and nine matched PSX dates. The five ten-level LOBSTER ZIPs are a separate 2012 development sample. These are convenience data. The feeds and calendar groups are kept distinct.
 

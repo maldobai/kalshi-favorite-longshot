@@ -40,3 +40,9 @@ build/
 *.p12
 *.pfx
 *.crt
+
+# Order-level research intermediates stay out of the distribution.
+*.itch
+*.obs
+*.http
+*.head
