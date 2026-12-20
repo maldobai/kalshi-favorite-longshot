@@ -30,6 +30,8 @@ def main():
         "STUDY_QUOTES",
         "STUDY_BTC_BOOKS",
         "STUDY_LOBSTER",
+        "STUDY_BX",
+        "STUDY_PSX",
     ):
         if os.environ.get(name):
             roots.append(Path(os.environ[name]).resolve())

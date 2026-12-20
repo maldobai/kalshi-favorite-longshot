@@ -143,6 +143,28 @@ class Amendment(unittest.TestCase):
         }
         return rule, end, roster, labels
 
+    def test_full_chronology_control(self):
+        rule, end, roster, labels = self.data(245)
+        for k, v in labels.items():
+            v["yes_units"] = 10000 * (int(k) % 2)
+        control = evaluate(roster, labels, rule, end, attested=True)
+        self.assertEqual(
+            (control["status"], control["entered"], control["entered_weeks"]),
+            ("does_not_pass", 245, 35),
+        )
+        for invalid in ("rewind", "tie", "stale"):
+            for r in roster.values():
+                received = {
+                    "rewind": r["first_observed"],
+                    "tie": r["decision"]["received"],
+                    "stale": r["decision"]["asof"],
+                }[invalid]
+                r["entry"].update(bid=2800, ask=3000, received=received)
+            with self.assertRaisesRegex(
+                ValueError, "predates|conflicting|decision cutoff"
+            ):
+                evaluate(roster, labels, rule, end, attested=True)
+
     def test_three_wins_do_not_qualify(self):
         from itertools import product
 
@@ -258,3 +280,52 @@ class Amendment(unittest.TestCase):
                 prob = prod(Fraction(p if x else 4 - p, 4) for p, x in zip(probs, path))
                 expected += prob * evidence([2 * x - 1 for x in path], [1] * 4, plan())
             self.assertLessEqual(expected, 1)
+
+
+class QuoteTransitions(unittest.TestCase):
+    """A fresh assertion on one snapshot cannot legitimize regression between snapshots."""
+
+    def test_no_retrograde_entry(self):
+        r = fixture()
+        r["entry"].update(bid=2800, ask=3000, received=r["first_observed"])
+        with self.assertRaisesRegex(ValueError, "predates"):
+            decide(r, plan())
+        r["entry"]["received"] = r["decision"]["received"]
+        with self.assertRaisesRegex(ValueError, "conflicting"):
+            decide(r, plan())
+        r["decision"]["seq"] = 5
+        r["entry"]["seq"] = 6
+        with self.assertRaisesRegex(ValueError, "decision cutoff"):
+            decide(r, plan())
+        r["entry"]["received"] = r["decision"]["asof"]
+        with self.assertRaisesRegex(ValueError, "decision cutoff"):
+            decide(r, plan())
+        r["entry"]["received"] = r["entry"]["asof"]
+        self.assertEqual(decide(r, plan())[-1], 3147)
+
+    def test_carry_forward_and_sequence(self):
+        r = fixture()
+        r["entry"]["received"] = r["decision"]["received"]
+        self.assertEqual(decide(r, plan())[0], "entered")
+        r["decision"].update(seq=5)
+        r["entry"].update(seq=4)
+        with self.assertRaisesRegex(ValueError, "sequence"):
+            decide(r, plan())
+        r["entry"].update(seq=5, bid_size=1)
+        with self.assertRaisesRegex(ValueError, "sequence"):
+            decide(r, plan())
+
+    def test_source_change_needs_resync(self):
+        r = fixture()
+        r["entry"].update(session="new", source="replacement")
+        with self.assertRaisesRegex(ValueError, "source/session"):
+            decide(r, plan())
+        r["entry"].update(
+            resync_verified=True,
+            resync_at=r["entry"]["received"],
+            resync_source="verified",
+        )
+        self.assertEqual(decide(r, plan())[0], "entered")
+        r["entry"]["resync_at"] = r["decision"]["received"]
+        with self.assertRaisesRegex(ValueError, "source/session"):
+            decide(r, plan())

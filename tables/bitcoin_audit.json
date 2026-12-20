@@ -13,6 +13,9 @@
   },
   "incident": 4,
   "intended": 96,
+  "late_after_read_cutoff": 850,
+  "late_book_updates": 2443,
+  "late_contracts": 2,
   "minute_comparison": {
     "both_prices_exact": 90,
     "paired": 92,

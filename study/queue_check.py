@@ -65,6 +65,27 @@ def check(rows, select, same, audit, btc, rare, numeric):
         ):
             raise ValueError("invalid joint envelope")
     same(btc["intended"] - btc["incident"], btc["seeded"])
+    if not (
+        0 <= btc["late_after_read_cutoff"] <= btc["late_book_updates"]
+        and 0 <= btc["late_contracts"] <= btc["seeded"]
+    ):
+        raise ValueError("invalid timing audit")
+    timing = rows("bitcoin_timing")
+    same(len(timing), 28)
+    for v in timing:
+        cell = dict(
+            sample="bitcoin",
+            lead="5",
+            **{k: v[k] for k in ("side", "lag_ms", "seconds")},
+        )
+        current = select(rows("path_increment"), **cell)
+        same(v["complete_invalid"], select(grid, **cell)["invalid"])
+        same(v["n"], current["n"])
+        if not 0 <= int(v["status_changes"]) <= int(v["n"]):
+            raise ValueError("bad timing comparison")
+        for k in v:
+            if k.startswith("complete_") and k != "complete_invalid":
+                same(v[k], current[k.removeprefix("complete_")])
     same(audit["mirror_day_files"], audit["mirror_closing_verified"])
     annual = select(
         grid, sample="football", lead="15", side="underdog", lag_ms="250", seconds="60"

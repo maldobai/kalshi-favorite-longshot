@@ -15,6 +15,14 @@
     "files": 1,
     "sha256": "c503159ec65b06d4aba9b73554324497c9a9895662ff31509da1c0bba2032db8"
   },
+  "nasdaq_bx_itch": {
+    "files": 9,
+    "sha256": "c986a5b1f4a0be6d0f7e15662410763752d1a6cfc145e050a3a6f00781163e5d"
+  },
+  "nasdaq_psx_itch": {
+    "files": 9,
+    "sha256": "5f33ea272782ca0535efd7fb0655b712c874d1c48dac7c353d7b746767092215"
+  },
   "nasdaq_validation": {
     "files": 5,
     "sha256": "d46fcb9319c642c0c78a402efcbb4d2b3d6b8cad0a9369494f11503bd9f3b702"

@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from . import queue_check
+from . import queue_check, order_check
 from .validation import check_paired, check_portfolios, check_screen
 
 TABLES = Path(__file__).resolve().parents[1] / "tables"
@@ -175,6 +175,9 @@ def verify(bootstrap=False):
         h, path = line.split()
         if hashlib.sha256((base / path).read_bytes()).hexdigest() != h:
             raise ValueError("future plan changed")
+    order_check.check(
+        rows, select, same, json.loads((TABLES / "inputs.json").read_text())
+    )
     fingerprints(study)
     queue_check.check(
         rows,
@@ -188,6 +191,9 @@ def verify(bootstrap=False):
     )
     print(
         "Matched queue horizons, clock counts, tagged-order checks and weekly exposure."
+    )
+    print(
+        "Reconciled equity endpoints, release counts, error costs and pre-depletion gains."
     )
     print("Verified", len(weekly), "weekly aggregates and", m, "adjusted tests.")
     if bootstrap:

@@ -1,4 +1,33 @@
-# Measuring queue priority
+# How to read the execution results
+
+## Observed first fills on U.S. equity venues
+
+The principal target is the first visible execution of an existing tagged order during its observed exposure. It has size S and joins Q shares already at the best price. The [evaluation protocol](terminal-design.md) fixes sampling and termination. A cancellation of even part of the tag ends observation before that message. A visible execution that empties the price counts. A hit can precede an eventual cancellation. A zero at this stopping time says nothing about what an order could have earned by remaining live longer.
+
+Write A for cumulative executions, C for cancellations and other nontrade reductions, I for additions, R = A + C and B = Q + S + I − R. All flows start at zero immediately after the tag joins. Under the anonymous displayed FIFO model a cancellation can remove shares ahead or behind, and it cannot remove the tag. A message can be allocated across shares in the anonymous model. The reader uses the true order reference only to reconstruct the book, identify the observation endpoint, label the outcome and audit errors.
+
+| Rule | Forced execution | Possible execution |
+|---|---|---|
+| Totals | A > Q | A > 0 and R > Q |
+| Totals with terminal depth | A > Q or final B < S | A > 0 and R > Q |
+| Minimum depth | A > Q or minimum B < S | A > 0 and R > Q |
+| Full ordered | Final A plus the peak of C − I exceeds Q | At least one trade and R through the last trade exceeds Q |
+
+The peak includes zero at insertion. To force an extra fill, some interior prefix must have left too little capacity to accommodate the remaining trades without reaching the protected tag. A new exclusion occurs when only cancellations after the last execution carry gross reductions beyond Q. The first-share comparison needs only the two extra statistics once the input events are labelled. Checking coverage, sampling, price tracking and labeling a tape can still require individual messages.
+
+A separate compatibility test follows the smallest amount of earlier stock plus the remaining protected quantity. It cancels older shares first and verifies whether the remaining tag fits. This can flag paths whose lower and upper decisions still agree. The [small-queue tests](../tests/test_order_sequence.py) enumerate feasible share allocations without using the closed-form rule. See Appendix A of the [paper](../paper/favorites-and-underdogs.pdf) for the construction.
+
+## Costs, contradictions and observed exceptions
+
+If the forced indicator exceeds the possible indicator, the procedure records a conflict and abstains, without consulting the label. The open count includes all abstentions. The definitive error count adds wrong positives and wrong negatives. The change in loss per 10,000 is 10,000 times (additional errors − c × net reduction in open cases) divided by sample size. The pooled crossing uses the observed counts. It is not a fee, a statistical confidence level or a universal trading preference.
+
+A separate diagnostic reads the order references after scoring. At a first tagged execution it checks whether earlier shares are still visible. Until that first fill it checks whether an order arriving later has traded. A mismatch may result from a matching rule, eligibility restrictions or feed interpretation. The [PSX study](priority-test.md) counts definitive errors plus conflicts as failures. The matched-date estimand gives every date equal weight and subtracts the later average venue gap from the earlier average. It reuses the original BX dates. There are two post-change dates. The pre/post difference has no causal identification.
+
+## Minute markers
+
+Before every minute boundary, the reader takes each best price and puts a marker behind its displayed queue with S = 0. A positive label requires a visible execution of a later arrival. No terminal loss of protected shares can be inferred for an absent order. The main test conditions on continuous visibility and strictly positive displayed quantity for the full minute. Another group is scored only through its first depletion. All scheduled slots, including visibility losses, appear in [order_flow.csv](../tables/order_flow.csv). A marker label is distinct from a hypothetical added order's fill.
+
+## Hypothetical Kalshi bids
 
 The paper studies an additional bid for one contract behind displayed size at an existing price. The marker does not change the observed book. All evidence concerns a fixed recorded path. It cannot prove an order was admitted, would receive a particular priority, or would leave future orders unchanged.
 
@@ -20,21 +49,27 @@ Q is initial size ahead. B is the displayed level after each message, R is gross
 - The coarse upper endpoint is min(1, A, max(0, R − Q)). It pertains only to reallocating recorded executions. If all prior reductions are allowed to act before the first print it can give too much credit.
 - For the ordered upper endpoint, let cancellations remove priority ahead first. A trade is credited only for the portion of its decrement beyond the initial queue after preceding reductions. Assign indistinguishable executions to the latest feasible matching decrements.
 - For the lower endpoint, allow cancellations behind first. Remaining quantity ahead cannot exceed the current level. A trade consumes quantity ahead before any residual receives credit. Assign identical execution labels as early as possible.
-- If the price empties, an unobserved sell remainder could have filled a new bid. For example, a two-unit immediate-or-cancel sell consumes a one-unit book and the rest disappears. A second bid could then receive the other unit even though A = R = Q = 1. The main interval is [0,1] in such cases, as it is for through-trades, tracking resets, invalid paths, missing initial levels and unmatched prints. An order known to be rejected stays at [0,0].
+- If the price empties, an unobserved sell remainder could have filled a new bid. For example, a two-unit immediate-or-cancel sell consumes a one-unit book and the rest disappears. A second bid could then receive the other unit even though A = R = Q = 1. The full fallback interval is [0,1] in such cases, as it is for through-trades, tracking resets, invalid paths, missing initial levels and unmatched prints. An order known to be rejected stays at [0,0].
 
-The main table evaluates each lifetime separately. A retrospective sensitivity imposes a common fill path across lifetimes. For each attempt it takes the running maximum of earlier lower endpoints and the reverse running minimum of later upper endpoints. A contradiction stops the comparison. It never assigns an outcome to a missing market.
+The full fallback evaluates each lifetime separately. A retrospective sensitivity imposes a common fill path across lifetimes. For each attempt it takes the running maximum of earlier lower endpoints and the reverse running minimum of later upper endpoints. A contradiction stops the comparison. It never assigns an outcome to a missing market.
+
+### Audit of late receipts
+
+The archived Bitcoin book and trades have distinct receipt and venue times. The economic clock uses only the received seed for decisions. To reconstruct the post-submission history, read the union of the receipt prefix and all updates timestamped by the venue within the replay interval. This includes records delivered after a fixed receipt buffer. The last active endpoint is 241 seconds after the decision to post, leaving a further second for the exchange-time audit.
+
+The initial reader instead cut off the receipt stream at 245 seconds and invalidated the entire contract when an in-window update appeared between 244 and 245 seconds. Across the archived day 2,443 relevant changes in two contracts arrived after the 244-second mark. The implementation replays both readers and checks that all signal books, bids, initial queue quantities and admission decisions agree. [The timing table](../tables/bitcoin_timing.csv) shows how the earlier treatment affected each quantity and cash comparison. Both are post hoc diagnostics in this one-day sample.
+
+## Before a price disappears
+
+Compare the methods using identical support. In the full fallback both methods leave every unlinked history at [0,1], including a depleted level. In the preferred calculation both retain forced volume strictly before the first millisecond of depletion. A partial prefix must itself pass the same linkage and price checks. The aggregate lower credits the excess of earlier matched volume over Q, capped at one. The ordered lower follows the capacity restriction over that same prefix. Both upper endpoints remain one for the depleted window. The historical bid's own size is zero. In neither case does a zero book force a fill by itself.
+
+The separate inferior-price sensitivity starts from the full fallback. It gives a unit to an otherwise admissible exhausted order if a subsequent opposing print at a lower price for the resting side is at least a full contract and all inferior-price prints have distinct matching reductions. The exchange millisecond must be strictly later than depletion. This assumes a live, eligible bid, ordinary price priority, unchanged executable incoming flow and no disqualifying trade type. The Bitcoin archive lacks a dependable block flag. In the buffered variant, a tie at the proposed price at either boundary disqualifies extra credit, and the inferior-price print must lie strictly more than one second inside both boundaries. The joint sensitivity takes the larger of the prefix and unbuffered through lower bounds separately per attempt. Do not sum the two credits.
 
 ## Economic and statistical calculations
 
 At each admissible hundredth quantity, round the combined debit up and proceeds down at modeled balance precision. Take the minimum and maximum net cash under the price and settlement on that order. The football maker charge uses 175 basis points times p(1−p), and the Bitcoin sensitivity uses zero maker charge. The reported endpoints permit uncertainty about which orders receive quantity. They cannot establish realized profit.
 
-For the main discrepancy sum touch units less the upper endpoint, divide by all attempts, and multiply by 100. Compute paired 95% percentile intervals by resampling submission dates or Monday weeks with replacement, keeping both measures together, using seed 1771 and 10,000 draws. The two listings are comparisons on the same games. Never add signals across listings, clock variants, transit assumptions or lifetimes as though they were independent.
-
-## Checking against observed orders
-
-The [tagged benchmark](tagged-validation.md) uses the first share of an actual submission that joins an existing best price. The original queue is the prior displayed size. The submitted order is a new addition to the observed book. Compare its visible first execution with volume and removal paths until the earliest stopping condition. With an order label, a terminal visible execution can be counted at the moment of depletion. The calculations do not impute an unobserved residual after the queue disappears.
-
-A lower miss means a forced classification without an observed execution. An upper miss means a real execution outside the possible set. A separate follow-up truncates the original observations before 1, 5 and 15 seconds. Active order selection is unchanged. The loss comparison assigns cost one to a definite mistake and c to ambiguity. It uses no estimated cash loss for errors. The break-even fraction divides additional errors by ambiguities resolved. See [tagged.csv](../tables/tagged.csv) for the complete counts.
+For the football touch discrepancy sum touch units less the upper endpoint, divide by all attempts, and multiply by 100. Compute paired 95% percentile intervals by resampling submission dates or Monday weeks with replacement, keeping both measures together, using seed 1771 and 10,000 draws. The two listings are comparisons on the same games. Never add signals across listings, clock variants, transit assumptions or lifetimes as though they were independent.
 
 ## Earlier price and trade-tape comparisons
 

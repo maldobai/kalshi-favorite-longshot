@@ -3,6 +3,7 @@
 import csv
 import json
 from pathlib import Path
+from statistics import mean
 
 BASE = Path(__file__).resolve().parents[1]
 DEST = BASE / "paper/generated"
@@ -63,308 +64,409 @@ def qty(value):
     return str(int(f)) if f == int(f) else f"{f:.2f}"
 
 
-def generate():
-    DEST.mkdir(exist_ok=True, parents=True)
-    orders = read("queue_bounds")
-    tags = read("tagged")
-
-    def q(sample="football", lead=15, side="underdog", lag=250, h=60):
-        return find(
-            orders,
-            sample=sample,
-            lead=str(lead),
-            side=side,
-            lag_ms=str(lag),
-            seconds=str(h),
-        )
-
-    probe = q()
-    audit = meta("priority_audit")
-    football = meta("nfl_audit")
-    main = meta("study")
-    coin = meta("bitcoin_audit")
-    all_tags = find(tags, symbol="All")
-
-    def tag(k):
-        return int(all_tags[k])
-
-    reported = tag("miss_upper") + tag("miss_lower")
-    intervals = read("paired")
-
-    def sp(metric):
-        return find(
-            intervals, group="Sports", sample="all", blocking="week", metric=metric
-        )
-
-    selection = find(
-        read("depth_selection"), timing="pre30", gate="second", cohort="all"
+def case(table, sample, side="underdog", seconds=60, lead=None, lag=250):
+    if lead is None:
+        lead = 5 if sample == "bitcoin" else 15
+    return find(
+        read(table),
+        sample=sample,
+        side=side,
+        lead=str(lead),
+        lag_ms=str(lag),
+        seconds=str(seconds),
     )
-    screen = find(read("selection"), group="KXNBAGAME")
-    rare = meta("rare")
-    m = {
-        "Games": num(probe["n"]),
-        "Dates": num(probe["dates"]),
-        "Traded": num(probe["price_touches"]),
-        "TouchUnits": dec(probe["naive_units"]),
-        "MaxUnits": qty(probe["upper_units"]),
-        "Excess": dec(probe["gap_per100"]),
-        "DateCI": span(probe["low"], probe["high"]),
-        "WeekCI": span(audit["low"], audit["high"]),
-        "WeekCount": num(audit["weeks"]),
-        "Matched": num(probe["venue_matches"]),
-        "Tagged": num(tag("n")),
-        "Hit": num(tag("realized")),
-        "Touch": num(tag("touch")),
-        "Ignored": num(tag("naive_misses")),
-        "Over": num(tag("touch_false")),
-        "Narrow": f"{100 * (1 - tag('ambiguous') / (tag('aggregate_possible') - tag('trade_only'))):.1f}",
-        "TagMiss": num(reported),
-        "WideMiss": num(tag("coarse_miss")),
-        "NasMessages": num(tag("messages")),
-        "TagRange": num(tag("ambiguous")),
-        "WideRange": num(tag("aggregate_possible") - tag("trade_only")),
-        "TagForced": num(tag("forced")),
-        "TagPossible": num(tag("possible")),
-        "TagPct": f"{100 * tag('realized') / tag('n'):.2f}",
-        "CancelPct": f"{100 * tag('stop_cancel') / tag('n'):.1f}",
-        "MessageCount": num(football["messages"] + audit["mirror_messages"]),
-        "Days": num(football["files"] + audit["mirror_day_files"]),
-        "Coin": num(q("bitcoin", 5)["n"]),
-        "CoinUnknown": num(q("bitcoin", 5)["unresolved"]),
-        "BtcRows": num(coin["files"]["book"]["rows"]),
-        "Primary": num(main["primary"]),
-        "Ledger": num(main["paired_market_times"]),
-        "Tests": num(main["tests"]),
-        "Nba": num(screen["all_n"]),
-        "Late": num(screen["hold_trades"]),
-        "NbaReturn": dec(screen["all_roi_pct"]),
-        "LateReturn": dec(screen["hold_roi_pct"]),
-        "LateP": f"{float(screen['hold_p_one_sided']):.4f}",
-        "MinP": f"{min(float(x['p']) for x in read('search')):.5f}",
-        "Gap": dec(sp("gap_pp")["estimate"]),
-        "GapCI": span(sp("gap_pp")["low"], sp("gap_pp")["high"]),
-        "CashGap": dec(sp("net_difference_c")["estimate"]),
-        "RetGap": pm(sp("roi_difference_pp")["estimate"]),
-        "RetCI": span(sp("roi_difference_pp")["low"], sp("roi_difference_pp")["high"]),
-        "Shift": pm(selection["gap_shift_pp"]),
-        "ShiftCI": span(selection["gap_shift_pp_lo"], selection["gap_shift_pp_hi"]),
-        "RobustCI": span(selection["cr1_lo"], selection["cr1_hi"]),
-        "RareRejection": f"{100 * rare['model_rejection']:.2f}",
-        "CommonMLB": num(
-            find(read("clock_check"), series="KXMLBGAME")["at_or_after_code"]
-        ),
-        "Quiet": num(read("index_volume")[0]["both_zero"]),
-    }
-    # Classification loss counts an ambiguous outcome at a fraction of one error.
-    gained = tag("aggregate_possible") - tag("trade_only") - tag("ambiguous")
-    dominated = sum(
-        int(t["aggregate_possible"]) - int(t["trade_only"]) - int(t["ambiguous"])
-        for t in tags
-        if t["symbol"] in ("MSFT", "INTC")
+
+
+def bounds(x, a, b):
+    return "$[" + qty(x[a]) + ", " + qty(x[b]) + "]$"
+
+
+def loss(r, key, c):
+    return (
+        (int(r[key + "_error"]) + c * int(r[key + "_unresolved"])) * 10000 / int(r["n"])
     )
+
+
+def stats(fields, x):
+    return [num(x[k]) for k in fields.split()]
+
+
+def choose(records, **keys):
+    return [r for r in records if all(r[k] == v for k, v in keys.items())]
+
+
+def date_label(s):
+    return s[:4] + "-" + s[4:6] + "-" + s[6:]
+
+
+def equities(m):
+    totals = read("order_results")
+    effects = read("order_effects")
+
+    def study(feed="BX", h=60, sub="all", design="tag"):
+        return find(totals, feed=feed, design=design, seconds=str(h), segment=sub)
+
+    z = study()
+    nominal = find(effects, design="tag", stratum="pool")
+    dates = choose(effects, design="tag", stratum="date")
+    leave = choose(effects, design="tag", stratum="omit_date")
+
+    def loohi(field, scale=1):
+        v = [scale * float(r[field]) for r in leave]
+        return span(min(v), max(v))
+
+    g = study(design="grid")
+    dev = study("LOBSTER")
+    flow = read("order_flow")
+
+    def flowtotal(feed, d, k):
+        return sum(int(x[k]) for x in choose(flow, feed=feed, design=d))
+
     m.update(
-        Resolved=num(gained),
-        Concentration=f"{100 * dominated / gained:.1f}",
-        Threshold=f"{(reported - tag('coarse_miss')) / gained:.5f}",
+        Withdrawn=num(flowtotal("BX", "tag", "cancel_unfilled")),
+        Partial=num(flowtotal("BX", "tag", "cancel_after_hit")),
+        Rest=num(flowtotal("BX", "tag", "other_unfilled")),
+        N=num(z["n"]),
+        Hits=num(z["actual"]),
+        EmptyHits=num(z["empty_label"]),
+        HitPct=dec(100 * int(z["actual"]) / int(z["n"])),
+        Terminal=num(z["terminal_unresolved"]),
+        Path=num(z["path_unresolved"]),
+        TerminalErrors=num(z["terminal_error"]),
+        PathErrors=num(z["path_error"]),
+        Gains=num(nominal["ambiguities_removed"]),
+        Extra=num(nominal["extra_errors"]),
+        Rate=dec(100 * float(nominal["improvement_pp"])),
+        ExtraRate=dec(100 * float(nominal["errors_pp"])),
+        Relative=f"{100 * int(nominal['ambiguities_removed']) / int(z['terminal_unresolved']):.1f}",
+        Crossover=dec(100 * float(nominal["cost_crossover"])),
+        LossOne=signed3(nominal["loss_delta_1_per10k"]),
+        LossFive=signed3(nominal["loss_delta_5_per10k"]),
+        Omit=loohi("cost_crossover", 100),
+        DailyOne=signed3(mean(float(x["loss_delta_1_per10k"]) for x in dates)),
+        DailyFive=f"{mean(float(x['loss_delta_5_per10k']) for x in dates):+.4f}",
+        Grid=num(g["n"]),
+        Successors=num(g["actual"]),
+        Planned=num(flowtotal("BX", "grid", "scheduled")),
+        Develop=num(dev["n"]),
+        DevelHits=num(dev["actual"]),
+        DevCross=dec(
+            100
+            * (int(dev["path_error"]) - int(dev["terminal_error"]))
+            / (int(dev["terminal_unresolved"]) - int(dev["path_unresolved"]))
+        ),
     )
-    save(
-        "estimates",
-        [r"\newcommand{\res" + name + "}{" + value + "}" for name, value in m.items()],
-    )
-    reference = []
-    for source, title in [("football", "First"), ("mirror", "Other")]:
-        for lead in (15, 60):
-            for side in ("favorite", "underdog"):
-                z = q(source, lead, side)
-                reference.append(
-                    row(
-                        title if lead == 15 and side == "favorite" else "",
-                        str(lead) if side == "favorite" else "",
-                        side[0].upper(),
-                        num(z["price_touches"]),
-                        f"{float(z['median_ahead']) / 1000:,.1f}",
-                        dec(z["naive_units"]),
-                        num(z["unresolved"]),
-                        span(z["lower_units"], z["upper_units"], 0),
-                        dec(z["gap_per100"]),
-                    )
-                )
-        if source == "football":
-            reference.append(r"\midrule")
-    save("priority", reference)
-    horizons = []
-    for h in (1, 5, 15, 30, 60, 120, 240):
-        x = q(h=h)
-        y = q("bitcoin", 5, h=h)
-
-        def fields(z):
-            return [
-                dec(z["naive_units"]),
-                num(z["unresolved"]),
-                span(z["lower_units"], z["upper_units"], 0),
-            ]
-
-        horizons.append(row(str(h), *fields(x), *fields(y)))
-    save("horizons", horizons)
-    cash = []
-    for label, source, lead in [
-        ("NFL, first", "football", 15),
-        ("NFL, other", "mirror", 15),
-        ("Bitcoin", "bitcoin", 5),
+    flows = []
+    for feed, design, name in [
+        ("BX", "tag", "BX tags"),
+        ("LOBSTER", "tag", "Nasdaq tags"),
+        ("BX", "grid", "BX markers"),
     ]:
-        for side in ("favorite", "underdog"):
-            x = q(source, lead, side)
-            y = q(source, lead, side, lag=1000)
-            cash.append(
-                row(
-                    label if side == "favorite" else "",
-                    side[0].upper(),
-                    num(x["rejected"]),
-                    pm(x["naive_net"]),
-                    span(x["net_low"], x["net_high"]),
-                    num(y["rejected"]),
-                    span(y["net_low"], y["net_high"]),
-                )
-            )
-    save("cash", cash)
-    clocks = []
-    for name, src in [("First", "football"), ("Other", "mirror")]:
-        for lag in (250, 1000):
-            sub = [
-                r
-                for r in read("feed_alignment")
-                if r["sample"] == src and int(r["lag_ms"]) == lag
-            ]
-
-            def total(k):
-                return num(sum(int(z[k]) for z in sub))
-
-            clocks.append(
-                row(
-                    name if lag == 250 else "",
-                    num(lag),
-                    *[
-                        total(k)
-                        for k in (
-                            "exact_trades",
-                            "exact_receipt_matched",
-                            "exact_matched",
-                            "receipt_aggregate_failure",
-                            "exact_venue_failure",
-                        )
-                    ],
-                )
-            )
-    save("alignment", clocks)
-    bench = []
-    for t in tags:
-        if t["symbol"] == "All":
-            bench.append(r"\midrule")
-        bench.append(
+        flows.append(
             row(
-                t["symbol"],
+                name,
                 *[
-                    num(t[k])
+                    num(flowtotal(feed, design, k))
                     for k in (
-                        "n",
-                        "touch",
-                        "trade_only",
-                        "realized",
-                        "forced",
-                        "possible",
-                        "miss_lower",
-                        "miss_upper",
+                        "scheduled",
+                        "stop_cancel",
+                        "stop_depletion",
+                        "stop_exit",
+                        "stop_session",
+                        "stop_horizon",
                     )
                 ],
             )
         )
-    save("tagged", bench)
-    by_time = []
-    for r in read("tagged_horizons"):
-        if r["symbol"] != "All":
-            continue
-        difference = int(r["aggregate_possible"]) - int(r["trade_only"])
-        window = int(r["possible"]) - int(r["forced"])
-        by_time.append(
-            row(
-                r["seconds"],
-                num(r["realized"]),
-                num(r["touch"]),
-                num(difference),
-                num(window),
-                num(r["coarse_miss"]),
-                num(int(r["miss_lower"]) + int(r["miss_upper"])),
-            )
-        )
-    save("validation_time", by_time)
-
-    returns = []
-    for f, name, clock in FAMS:
-        x = find(read("coverage"), family=f)
-
-        def get(s):
-            return find(read("frictions"), group=f, side=s)
-
-        a, b = get("favorite"), get("underdog")
-        returns.append(
-            row(
-                name,
-                num(x["eligible"]),
-                num(x["paired"]),
-                pm(a["net_roi_pct"]),
-                pm(b["net_roi_pct"]),
-                pm(b["ask_free_roi_pct"]),
-                pm(b["net_c"]),
-            )
-        )
-    save("returns", returns)
-    depth = []
-    for label, cohort in [
-        ("Matched", "matched"),
-        ("Omitted", "omitted"),
-        ("Full depth sample", "all"),
+    save("exposures", flows)
+    comparisons = []
+    for key, title in [
+        ("totals", "Trade and removal totals"),
+        ("empty", "Add empty price"),
+        ("terminal", "Add terminal depth ($E$)"),
+        ("minimum", "Add minimum depth"),
+        ("legacy", "Earlier ordered rule"),
+        ("intersection", "Earlier rule plus $E$"),
+        ("lower_only", "Refine lower only"),
+        ("upper_only", "Refine upper only"),
+        ("min_last", "Minimum and last trade"),
+        ("path", "Both refinements ($P$)"),
     ]:
-        x = find(read("depth_selection"), gate="second", timing="pre30", cohort=cohort)
-        depth.append(
+        comparisons.append(
             row(
-                label,
-                num(x["n"]),
-                num(x["dates"]),
-                pm(x["gap_pp"]),
-                pm(x["f_roi_pct"]),
-                pm(x["u_roi_pct"]),
+                title,
+                *[
+                    num(z[key + "_" + suffix])
+                    for suffix in (
+                        "unresolved",
+                        "false_positive",
+                        "false_negative",
+                        "conflict",
+                    )
+                ],
+                dec(loss(z, key, 0.01)),
+                dec(loss(z, key, 0.05)),
             )
         )
-    save("selection", depth)
-    power = []
-    for w in [30, 60, 100]:
-        for model, label in [
-            ("independent", "Independent"),
-            ("within_week_common", "Common within week"),
-        ]:
-            sub = [
-                x
-                for x in read("protocol_power")
-                if x["case"] == model and int(x["weeks"]) == w
-            ]
-            assert [float(x["mean_c"]) for x in sub] == [0, 1, 5, 10]
-            power.append(
+    save("methods", comparisons)
+    cut = []
+
+    def compact(title, r):
+        return row(
+            title,
+            *stats(
+                "n actual terminal_unresolved terminal_error path_unresolved path_error path_conflict",
+                r,
+            ),
+        )
+
+    for feed, source in (("BX", "BX"), ("LOBSTER", "Nasdaq")):
+        for h in (1, 5, 15, 60):
+            cut.append(compact(source + f", {h} s", study(feed, h)))
+        cut.append(compact("Positive end", study(feed, sub="positive")))
+        cut.append(compact("Full minute", study(feed, sub="uncensored")))
+        cut.append(r"\addlinespace[3pt]")
+    for seg, name in (("all", "Marker, persistent"), ("empty", "Marker, to zero")):
+        cut.append(compact(name, study(sub=seg, design="grid")))
+    save("cutoffs", cut)
+    paired = []
+
+    def effect(title, r):
+        return row(
+            title,
+            *stats("n correct wrong revision_conflicts ambiguities_removed", r),
+            signed3(r["loss_delta_1_per10k"]),
+            signed3(r["loss_delta_5_per10k"]),
+        )
+
+    for t in dates:
+        paired.append(effect(date_label(t["name"]), t))
+    paired.append(r"\midrule")
+    for t in choose(effects, design="tag", stratum="symbol"):
+        paired.append(effect(t["name"], t))
+    paired += [r"\midrule", effect("Pooled", nominal)]
+    save("paired_days", paired)
+
+
+def regimes(m):
+    rates = read("venue_rates")
+    checks = read("venue_contrasts")
+    pooled = []
+    slices = []
+    for p, label in (("pre", "Before"), ("post", "After")):
+        for venue in ("BX", "PSX"):
+            z = find(rates, period=p, venue=venue, date="pooled")
+            pooled.append(
                 row(
-                    str(w) if model == "independent" else "",
-                    sub[0]["entries"] if model == "independent" else "",
-                    label,
-                    *[dec(100 * float(x["rate"])) for x in sub],
+                    label if venue == "BX" else "",
+                    venue,
+                    *stats(
+                        "n touch path_false_positive path_false_negative path_conflict",
+                        z,
+                    ),
+                    dec(z["per10k"]),
+                    dec(z["traded_per10k"]),
                 )
             )
-    save("power", power)
+            slices.append(
+                row(
+                    label if venue == "BX" else "",
+                    venue,
+                    *stats(
+                        "actual older_at_first later_before_tag terminal_unresolved terminal_error path_unresolved path_error",
+                        z,
+                    ),
+                )
+            )
+    save("regime", pooled)
+    save("witness", slices)
+    support = []
+    for key, name in [
+        ("day", "Equal dates"),
+        ("stock_day", "Equal stock--dates"),
+        ("traded_day", "Traded spells"),
+    ]:
+        z = find(checks, weight=key, omit="none")
+        omit = [
+            float(r["difference"])
+            for r in choose(checks, weight=key)
+            if r["omit"] != "none"
+        ]
+        support.append(
+            row(
+                name,
+                *[pm(z[k]) for k in ["gap_pre", "gap_post", "difference"]],
+                span(min(omit), max(omit)),
+            )
+        )
+        if key == "day":
+            m.update(
+                VenueBefore=pm(z["gap_pre"]),
+                VenueAfter=pm(z["gap_post"]),
+                VenueChange=pm(z["difference"]),
+            )
+    save("contrasts", support)
+    support = []
+    for r in choose(rates, venue="BX"):
+        d = r["date"]
+        if d == "pooled":
+            continue
+        if d == "20191230":
+            support.append(r"\midrule")
+        s = find(rates, venue="PSX", date=d)
+        support.append(
+            row(
+                date_label(d),
+                num(r["n"]),
+                num(s["n"]),
+                num(r["failures"]),
+                num(s["failures"]),
+                dec(r["per10k"]),
+                dec(s["per10k"]),
+                pm(float(s["per10k"]) - float(r["per10k"])),
+            )
+        )
+    save("venue_dates", support)
+
+
+def markets(m):
+    def q(code, side="underdog", h=60):
+        return case("queue_bounds", code, side, h)
+
+    def inc(code, side="underdog", h=60):
+        return case("path_increment", code, side, h)
+
+    z = q("football")
+    audit = meta("priority_audit")
+    f = [r for r in read("path_increment") if r["sample"] != "bitcoin"]
+    m.update(
+        Games=num(z["n"]),
+        Traded=num(z["price_touches"]),
+        TouchUnits=dec(z["naive_units"]),
+        MaxUnits=qty(z["upper_units"]),
+        Matched=num(z["venue_matches"]),
+        WeekCI=span(audit["low"], audit["high"]),
+        Excess=dec(audit["estimate"]),
+        Coin=num(q("bitcoin")["n"]),
+        BtcRows=num(meta("bitcoin_audit")["files"]["book"]["rows"]),
+        CoinForced=qty(inc("bitcoin")["prefix"]),
+        CoinBefore=qty(inc("bitcoin")["prefix_totals"]),
+        CoinPossible=qty(inc("bitcoin")["ordered_high"]),
+        Decisions=num(sum(int(r["n"]) for r in f if r["seconds"] == "60")),
+        Linked=num(sum(int(r["linked"]) for r in f)),
+        Changes=num(sum(int(r["changed"]) for r in f)),
+        MessageCount=num(audit["mirror_messages"] + meta("nfl_audit")["messages"]),
+    )
+    out = []
+    for code, name in (
+        ("football", "NFL, first"),
+        ("mirror", "NFL, other"),
+        ("bitcoin", "Bitcoin"),
+    ):
+        for s in ("favorite", "underdog"):
+            y = q(code, s)
+            r = inc(code, s)
+            out.append(
+                row(
+                    name if s == "favorite" else "",
+                    s[0].upper(),
+                    num(r["n"]),
+                    dec(y["naive_units"]),
+                    *stats("linked unresolved", r),
+                    bounds(r, "baseline_low", "baseline_high"),
+                    bounds(r, "ordered_low", "ordered_high"),
+                    bounds(r, "prefix_totals", "baseline_high"),
+                    bounds(r, "prefix", "ordered_high"),
+                )
+            )
+    save("markets", out)
+    horizon = []
+    for h in (1, 5, 15, 30, 60, 120, 240):
+        a = choose(f, seconds=str(h))
+        z = inc("bitcoin", h=h)
+        horizon.append(
+            row(
+                str(h),
+                *[
+                    num(sum(int(y[k]) for y in a))
+                    for k in ("linked", "changed", "retained_changed")
+                ],
+                *stats("linked changed", z),
+                qty(z["prefix_totals"]),
+                qty(z["prefix"]),
+                qty(z["ordered_high"]),
+            )
+        )
+    save("lifetimes", horizon)
+    coin = []
+    for name, mode in (
+        ("Full fallback", None),
+        ("Keep earlier trades", "pre"),
+        ("Inferior price only", "late"),
+        ("Buffered inferior price", "conservative"),
+        ("Earlier and inferior", "joint"),
+    ):
+        counts = []
+        cash = []
+        for s in ("favorite", "underdog"):
+            a = inc("bitcoin", s)
+            b = q("bitcoin", s)
+            low = {
+                None: "ordered_low",
+                "pre": "prefix",
+                "late": "through_low",
+                "conservative": "buffered_low",
+                "joint": "joint_low",
+            }[mode]
+            counts.append(bounds(a, low, "ordered_high"))
+            cash.append(
+                span(a[mode + "_min"], a[mode + "_max"], 3)
+                if mode
+                else span(b["net_low"], b["net_high"], 3)
+            )
+        coin.append(row(name, *counts, *cash))
+    save("bitcoin", coin)
+
+
+def screen(m):
+    main = meta("study")
+    data = read("frictions")
+    z = find(
+        read("paired"), group="Sports", sample="all", blocking="week", metric="gap_pp"
+    )
+    nba = find(read("selection"), group="KXNBAGAME")
+    m.update(
+        Primary=num(main["primary"]),
+        Ledger=num(main["paired_market_times"]),
+        Tests=num(main["tests"]),
+        Gap=dec(z["estimate"]),
+        GapCI=span(z["low"], z["high"]),
+        Late=num(nba["hold_trades"]),
+        LateP=f"{float(nba['hold_p_one_sided']):.4f}",
+        LateReturn=dec(nba["hold_roi_pct"]),
+    )
+    ret = []
+    for name, label, _ in FAMS:
+        t = find(read("coverage"), family=name)
+        f, u = [find(data, group=name, side=side) for side in ("favorite", "underdog")]
+        ret.append(
+            row(
+                label,
+                num(t["eligible"]),
+                num(t["paired"]),
+                *[
+                    pm(v[k])
+                    for k in ("ask_free_roi_pct", "net_roi_pct", "all_bid_free_roi_pct")
+                    for v in (f, u)
+                ],
+            )
+        )
+    save("returns", ret)
     timing = []
     for key, label in [
         ("Sports_pre30", "Sports, 30 min"),
-        ("Sports_pre5", "Sports, 5 min"),
-        ("Sports_post45", "Sports, +45 min"),
         ("NBA_band", "NBA band"),
         ("BTC", "Bitcoin"),
-        ("BTC_matched", "Bitcoin, matched"),
         ("BTC_proxy", "Bitcoin, filtered"),
     ]:
         for side in ("favorite", "underdog"):
@@ -373,29 +475,20 @@ def generate():
                 row(
                     label if side == "favorite" else "",
                     side[0].upper(),
-                    *[
-                        num(t[k])
-                        for k in ("signals", "rejected", "touch_only", "through")
-                    ],
+                    *stats("signals rejected touch_only through", t),
                     pm(t["strict_pnl"]),
                     pm(t["free_pnl"]),
                 )
             )
     save("tape", timing)
-    detail = []
-    for r in read("series"):
-        detail.append(
-            row(
-                r["display"].replace("&", r"\&"),
-                num(r["n"]),
-                pm(r["f_roi"]),
-                pm(r["u_roi"]),
-                num(r["late_n"]),
-                pm(r["late_f_roi"]),
-                pm(r["late_u_roi"]),
-            )
-        )
-    save("series", detail)
+
+
+def generate():
+    DEST.mkdir(exist_ok=True, parents=True)
+    m = {}
+    for fn in (equities, regimes, markets, screen):
+        fn(m)
+    save("estimates", [r"\newcommand{\res" + k + "}{" + v + "}" for k, v in m.items()])
 
 
 if __name__ == "__main__":

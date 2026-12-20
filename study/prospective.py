@@ -51,6 +51,45 @@ def asof(record, ticker, clock, first):
     return Book(integer(record["bid"]), integer(record["ask"]))
 
 
+def chronological(decision, entry):
+    """Compare both observations, including any feed/session reset.
+
+    Existing identical snapshots are valid carry-forwards. An affirmative
+    sequence flag on two different messages never justifies a backward join.
+    """
+    a, b = time(decision["received"]), time(entry["received"])
+    if b < a:
+        raise ValueError("entry predates observed decision update")
+
+    def channel(record):
+        return (record["source"], record.get("session"))
+
+    if channel(decision) != channel(entry):
+        if (
+            entry.get("resync_verified") is not True
+            or not entry.get("resync_source")
+            or not time(decision["asof"]) < time(entry["resync_at"]) <= b
+        ):
+            raise ValueError(
+                "source/session changed without verified resynchronization"
+            )
+        return
+    changed = any(
+        decision[k] != entry[k] for k in ("bid", "ask", "bid_size", "ask_size")
+    )
+    if "seq" in decision or "seq" in entry:
+        x = integer(decision.get("seq"))
+        y = integer(entry.get("seq"))
+        if y < x or (x == y and changed):
+            raise ValueError("inconsistent sequence")
+    elif b == a and changed:
+        raise ValueError("conflicting states at one receipt time")
+    if b <= time(decision["asof"]) and (
+        b != a or changed or decision.get("seq") != entry.get("seq")
+    ):
+        raise ValueError("entry update was already available at decision cutoff")
+
+
 def contracts(r, rule):
     event = r.get("event", "")
     prefix = rule["series"] + "-"
@@ -147,6 +186,9 @@ def decide(r, rule):
     book = asof(r["decision"], ticker, sig, first)
     if book is None:
         raise ValueError("missing decision without audit reason")
+    q = asof(r.get("entry"), ticker, t, first)
+    if q is not None:
+        chronological(r["decision"], r["entry"])
     total = book.bid + book.ask
     if (
         not rule["low_exclusive_midpoint_twice"]
@@ -156,7 +198,6 @@ def decide(r, rule):
         return ("outside_band", *idle)
     yes = total < UNIT
     week = (int(sig) // 86400 + 3) // 7
-    q = asof(r.get("entry"), ticker, t, first)
     if q is None:
         return ("missing_entry", week, yes, 0)
     size = integer(r["entry"]["ask_size" if yes else "bid_size"])

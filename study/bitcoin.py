@@ -34,7 +34,20 @@ def millisecond(ts):
     return z
 
 
-def sorted_batches(path, meta, book):
+def book_rows(received, venue, entry, *, original_buffer=False):
+    """Use the union of the receipt and exchange periods for retrospective replay.
+
+    The signal and submitted price still use only receipts by their own
+    respective deadlines. Never censor a valid exchange-time reduction just
+    because the collector stored it after the end of a fixed receipt buffer.
+    """
+    if original_buffer:
+        return received < entry + 245 * NS
+    cutoff = entry + 242 * NS
+    return (received < cutoff) | ((venue > 0) & (venue < cutoff))
+
+
+def sorted_batches(path, meta, book, *, original_buffer=False):
     """Split large parquet batches by instrument, keeping physical file order."""
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
@@ -51,8 +64,7 @@ def sorted_batches(path, meta, book):
             ts = meta[tk][0] * NS
             mask = loc == idx
             if book:
-                # Keep the full seed prefix as well as the longest window.
-                mask &= recv < ts + 245 * NS
+                mask &= book_rows(recv, venue, ts, original_buffer=original_buffer)
             else:
                 mask &= (venue >= ts) & (venue < ts + 242 * NS)
             ix = np.flatnonzero(mask)
@@ -125,7 +137,7 @@ def book_before(rel, change, qty, snap, seq, limit):
     return state, j
 
 
-def windows(root):
+def windows(root, *, original_buffer=False):
     import pyarrow.parquet as pq
 
     root = Path(root)
@@ -163,7 +175,9 @@ def windows(root):
     ):
         raise ValueError("Bitcoin calendar")
     bundles = defaultdict(list)
-    for tk, item in sorted_batches(sources["book"], meta, True):
+    for tk, item in sorted_batches(
+        sources["book"], meta, True, original_buffer=original_buffer
+    ):
         bundles[tk].append(item)
     data = {}
     for tk, (entry, payout) in meta.items():
@@ -178,7 +192,14 @@ def windows(root):
         invalid = initial is None
         if k is not None:
             stats["seeded"] += 1
-        span = (recv >= -3 * NS) & (recv <= 244 * NS)
+        span = recv >= -3 * NS
+        if original_buffer:
+            span &= recv <= 244 * NS
+        else:
+            late = (recv > 244 * NS) & ~snap & (t >= 0) & (t < 242000)
+            stats["late_book_updates"] += int(late.sum())
+            stats["late_contracts"] += int(late.any())
+            stats["late_after_read_cutoff"] += int((late & (recv >= 245 * NS)).sum())
         delta = span & ~snap
         if np.any((~span) & ~snap & (t >= 0) & (t < 242000)):
             invalid = True

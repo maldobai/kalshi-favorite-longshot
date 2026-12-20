@@ -21,6 +21,8 @@ inputs/
 work/
 build/
 *.parquet
+*.bin
+*.part
 *.jsonl
 *.gz
 *ledger*.csv

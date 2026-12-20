@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from . import coverage as missing, limits, nba, microstructure, paired, provenance
-from . import sensitivity, queue_tables, stress
+from . import sensitivity, queue_tables, stress, order_panel
 from .names import LABELS
 from .compare import ledger_digest
 from .replay import CENT, PRIMARY, write_csv
@@ -189,6 +189,8 @@ def export(private, out, btc_path, depth, nfl, quotes):
             quotes,
             depth,
             private,
+            Path(os.environ["STUDY_BX"]).resolve(),
+            Path(os.environ["STUDY_PSX"]).resolve(),
             Path(os.environ["STUDY_BTC_BOOKS"]).resolve(),
             Path(os.environ["STUDY_LOBSTER"]).resolve(),
         )
@@ -342,6 +344,15 @@ def export(private, out, btc_path, depth, nfl, quotes):
         private,
         raw,
     )
+    additional.update(
+        order_panel.build(
+            Path(os.environ["STUDY_BX"]),
+            Path(os.environ["STUDY_PSX"]),
+            Path(os.environ["STUDY_LOBSTER"]),
+            out,
+            private,
+        )
+    )
     provenance.publish(private, out, inventory, additional)
     metrics["economic_ledgers"] = dict(
         pairs=ledger_digest(private / "pairs.csv"),
@@ -370,6 +381,8 @@ if __name__ == "__main__":
         "STUDY_ARCHIVE",
         "STUDY_BTC_BOOKS",
         "STUDY_LOBSTER",
+        "STUDY_BX",
+        "STUDY_PSX",
     ):
         if not os.environ.get(key) or not Path(os.environ[key]).is_dir():
             parser.error("missing input " + key)

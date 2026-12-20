@@ -49,7 +49,12 @@ def numeric_table(path):
             sorted(
                 k
                 for k in data.fieldnames
-                if not (path.name == "tagged.csv" and k == "sha256")
+                if not (
+                    path.name == "tagged.csv"
+                    and k == "sha256"
+                    or path.name == "itch_sources.csv"
+                    and k in {"sha256", "bytes"}
+                )
             )
         )
         rows = Counter(tuple(value(row[k]) for k in columns) for row in data)

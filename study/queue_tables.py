@@ -165,6 +165,50 @@ def intersect_horizons(records):
     ]
 
 
+def incremental(rs):
+    # Hold all nonlinked cases at their common fallback on both sides.
+    valid = [r for r in rs if r["status"] == "linked"]
+
+    def number(field):
+        return sum(r[field] for r in rs)
+
+    return dict(
+        n=len(rs),
+        linked=len(valid),
+        unresolved=number("uncertain"),
+        baseline_low=sum(r["no_cancel"] for r in valid) / UNIT,
+        baseline_high=sum(r["mechanical"] for r in valid) / UNIT + number("uncertain"),
+        ordered_low=number("lower") / UNIT,
+        ordered_high=number("upper") / UNIT,
+        tightened_lo=sum(r["lower"] > r["no_cancel"] for r in valid),
+        tightened_hi=sum(r["upper"] < r["mechanical"] for r in valid),
+        changed=sum(
+            r["lower"] > r["no_cancel"] or r["upper"] < r["mechanical"] for r in valid
+        ),
+        valid_prefix=number("prefix_valid"),
+        prefix=number("pre_lower") / UNIT,
+        prefix_totals=number("prefix_totals") / UNIT,
+        prefix_extra=sum(r["pre_lower"] > r["prefix_totals"] for r in rs),
+        retained_changed=sum(
+            r["pre_lower"] > r["prefix_totals"]
+            or (r["status"] == "linked" and r["upper"] < r["mechanical"])
+            for r in rs
+        ),
+        inferior_prints=number("inferior"),
+        matched_inferior=number("matched_inferior"),
+        through=number("beyond"),
+        through_buffered=number("strict_beyond"),
+        through_low=number("late_credit") / UNIT,
+        buffered_low=number("conservative_credit") / UNIT,
+        joint_low=number("joint_credit") / UNIT,
+        **{
+            k: number(k) / UNIT
+            for mode in ("pre", "late", "conservative", "joint")
+            for k in (mode + "_min", mode + "_max")
+        },
+    )
+
+
 def group_rows(records, out):
     groups = defaultdict(list)
     subperiods = defaultdict(list)
@@ -198,12 +242,77 @@ def group_rows(records, out):
                 },
             )
         )
+    write_csv(
+        out / "path_increment.csv",
+        [
+            dict(**dict(zip(fields, k)), **incremental(rs))
+            for k, rs in sorted(groups.items())
+        ],
+    )
     write_csv(out / "queue_bounds.csv", result)
     write_csv(out / "feed_alignment.csv", clocks)
     sub = []
     for key, rs in sorted(subperiods.items()):
         sub.append(dict(**dict(zip(fields + ["month"], key)), **summarize(rs)))
     write_csv(out / "queue_months.csv", sub)
+
+
+def receipt_sensitivity(previous, revised):
+    """Keep the former fixed-buffer comparison separate from economic results."""
+    keys = ("side", "lag_ms", "seconds")
+
+    def collect(data):
+        g = defaultdict(list)
+        for x in data:
+            g[tuple(x[k] for k in keys)].append(x)
+        return g
+
+    a, b = map(collect, (previous, revised))
+    if set(a) != set(b):
+        raise ValueError("grid changed with receipt buffer")
+    rows = []
+    for key in sorted(a):
+        before = {x["key"]: x for x in a[key]}
+        after = {x["key"]: x for x in b[key]}
+        if (
+            len(before) != len(a[key])
+            or len(after) != len(b[key])
+            or set(before) != set(after)
+        ):
+            raise ValueError("sample changed with receipt buffer")
+        if any(
+            before[i]["ahead"] != after[i]["ahead"]
+            or before[i]["admitted"] != after[i]["admitted"]
+            for i in before
+        ):
+            raise ValueError("a later receipt changed admission")
+        r = dict(zip(keys, key))
+        r.update(
+            n=len(before),
+            status_changes=sum(
+                before[i]["status"] != after[i]["status"] for i in before
+            ),
+        )
+        for label, group in (("buffer", a[key]), ("complete", b[key])):
+            calc = incremental(group)
+            r[label + "_invalid"] = sum(x["status"] == "invalid_path" for x in group)
+            for metric in (
+                "ordered_low",
+                "ordered_high",
+                "prefix_totals",
+                "prefix",
+                "through_low",
+                "buffered_low",
+                "pre_min",
+                "pre_max",
+                "late_min",
+                "late_max",
+                "conservative_min",
+                "conservative_max",
+            ):
+                r[label + "_" + metric] = calc[metric]
+        rows.append(r)
+    return rows
 
 
 def run(nfl, depth, mirror, btc, validation, out, private, main):
@@ -220,6 +329,14 @@ def run(nfl, depth, mirror, btc, validation, out, private, main):
     _, inventory = load_states(mirror)
     windows, source = bitcoin.windows(btc)
     coin = replay(windows)
+    original, previous_source = bitcoin.windows(btc, original_buffer=True)
+    if previous_source["files"] != source["files"] or any(
+        (x.key, x.signal, x.seed) != (y.key, y.signal, y.seed)
+        for x, y in zip(windows, original, strict=True)
+    ):
+        raise ValueError("input or decision changed in the timing comparison")
+    write_csv(out / "bitcoin_timing.csv", receipt_sensitivity(replay(original), coin))
+    del original
     comparisons = {
         r["ticker"]: r
         for r in main

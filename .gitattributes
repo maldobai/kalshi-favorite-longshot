@@ -1,0 +1,5 @@
+# Receipts hash exact bytes. Preserve the CSV writer's CRLF and the pinned text files.
+tables/*.csv -text whitespace=cr-at-eol
+tables/*.json text eol=lf
+docs/*-design.md text eol=lf
+protocol/* text eol=lf

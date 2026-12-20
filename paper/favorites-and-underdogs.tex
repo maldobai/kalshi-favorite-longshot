@@ -3,9 +3,9 @@
 \usepackage{amsmath,amssymb,booktabs,array,graphicx,microtype,caption}
 \usepackage[hidelinks,bookmarksnumbered=true]{hyperref}
 \hypersetup{
-  pdftitle={Queue Priority and the Measurement of Passive Execution},
+  pdftitle={When Does Message Order Improve Execution Bounds?},
   pdfauthor={Mohammed Aldobai},
-  pdfsubject={Evidence from Kalshi and a Nasdaq order-level benchmark}
+  pdfsubject={Terminal depth and priority at Nasdaq BX, Nasdaq PSX, and Kalshi}
 }
 \urlstyle{same}
 \pagestyle{plain}
@@ -31,422 +31,552 @@
 \makeatother
 \newcommand{\notes}[1]{\par\smallskip\begin{minipage}{\linewidth}\footnotesize
   \textit{Notes.} #1\end{minipage}}
-\newcommand{\key}[1]{\textit{#1}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\pos}[1]{\left(#1\right)_{+}}
+\newcommand{\fn}[1]{{\small\texttt{#1}}}
 \newcommand{\reference}[2]{\par\noindent\hangindent=1.5em\hangafter=1\hypertarget{#1}{}#2\par}
 \newcommand{\citework}[2]{\hyperlink{#1}{#2}}
 \newcommand{\linkdoi}[1]{\mbox{\href{https://doi.org/#1}{doi.org/#1}}}
 \raggedbottom
 
 \input{generated/estimates}
-\title{\LARGE\bfseries Queue Priority and the Measurement\\[2pt] of Passive Execution\\[7pt]
-\normalfont\large\itshape Evidence from Kalshi and a Nasdaq Order-Level Benchmark}
+\title{\LARGE\bfseries When Does Message Order Improve\\[3pt] Execution Bounds?\\[7pt]
+\normalfont\large\itshape Evidence from Nasdaq BX, Nasdaq PSX, and Kalshi}
 \author{Mohammed Aldobai}
-\date{\normalsize December 19, 2026}
+\date{\normalsize December 20, 2026}
 
 \begin{document}
-\maketitle
-
+\maketitle\thispagestyle{empty}
 \begin{abstract}
 \noindent
-How much trading at a quoted price can reach a new limit order? I link executions to individual reductions in displayed depth, then vary which orders cancel ahead of a hypothetical bid. In \resGames{} Kalshi football markets, trades reach \resTraded{} proposed underdog bid prices during a one-minute window. Crediting the first unit of volume at each price implies \resTouchUnits{} contracts. Conditional on displayed priority, unchanged flow and complete linkage, the historical paths support at most \resMaxUnits{} contracts. The same method is much less informative in Bitcoin, where the price level often disappears. I evaluate the allocation rules separately against \resTagged{} displayed Nasdaq orders with observable identifiers. Using message order reduces the number of ambiguous first-share outcomes by \resNarrow\% relative to whole-window bounds. The narrower intervals miss \resTagMiss{} observations, compared with \resWideMiss{} for the wider intervals. Persistent queues can rule out fills despite frequent trades. Depleted queues can conceal unexecuted demand.
+How much does the sequence of book updates reveal about passive execution once trading volume, gross removals and terminal depth are known? Under displayed time priority, two statistics can refine a first-fill classification. A temporary excess of cancellations over additions can force a fill. Removals after the last trade can make a fill appear possible. On seven Nasdaq BX dates, the refinements reduce undecided cases from \resTerminal{} to \resPath{} among \resN{} displayed orders, while definitive errors rise from \resTerminalErrors{} to \resPathErrors. The implied break-even cost of an undecided case is \resCrossover\% of one error. Relative to BX, classification failures on Nasdaq PSX decline after its switch from pro rata to time priority, with only two post-change dates. In Kalshi replays, message order adds little in deep football queues. In Bitcoin, it raises the minimum credit for 92 underdog bids from \resCoinBefore{} to \resCoinForced{} contracts when both rules use the same pre-depletion histories.
 \end{abstract}
 \medskip
-\noindent\small\textit{Keywords:} limit orders, queue position, market microstructure, partial identification\\
-\textit{JEL classification:} G14, G23, C14
+\noindent\small\textit{Keywords}\quad Limit orders, queue priority, market microstructure, partial identification\\
+\textit{JEL classification}\quad G14, G19, C14
 \normalsize
 
+\vfill
+\noindent\footnotesize\textit{Working paper.} Private review copy. Data access and the use of AI assistance are described in Appendix~\ref{app:access}.
+\normalsize
+\clearpage
 \section{Introduction}
 
-Suppose a trader posts a bid behind a million contracts. A seller then trades 100 contracts at that price. The trade identifies a willing seller. It says little about the new buyer's priority. A backtest that gives the buyer the first contract can consequently assign a favorable price to a trade that would have gone to someone else.
+Consider a bid that joins three shares already waiting at a price. Two shares trade, two cancel and two arrive. If the cancellations come before additions and trades, the second traded share reaches the new bid. If trading ends before either cancellation, both trades go to earlier buyers. A record of opening and closing depth and total flow can be consistent with either history. Yet in many queues the initial position and total removals already settle the question. A researcher deciding how much order-book detail to retain needs to know how often these two histories matter and how often the extra detail leads to an incorrect answer.
 
-This paper asks how far an analyst can narrow that uncertainty using price-level messages and an execution tape. I follow the displayed quantity at the proposed limit. Each opposite-initiated execution must match a distinct reduction of the same size, at the same price, on the correct side, in the same exchange millisecond. The remaining reductions have an unknown position relative to the proposed order. Allocating them ahead or behind gives a range of quantities that the analyst can attribute to the order under specified conditions.
+I study this question for the first visible execution of an order joining the best price. Order references reveal the outcome in the evaluation data. I withhold them from the classification rules. Both rules know the initial queue, submitted size, total executions, total gross removals, and depth at the end of the same observation. This last input matters. If an order has neither traded nor been withdrawn, its full displayed size must still be present. A price level that ends below that size reveals an execution even if aggregate trading never exceeds the opening queue. Crediting this implication to message order would exaggerate its value.
 
-The principal example is a one-unit bid in National Football League (NFL) winner markets on Kalshi. For the cheaper side on the first team listing, trading reaches the bid in \resTraded{} of \resGames{} games. Allowing for fractional quantities, a researcher who credits the first unit at each price assigns \resTouchUnits{} contracts. The upper endpoint with displayed priority is \resMaxUnits{}. The difference is at least \resExcess{} units per 100 signals under the maintained model. Even generous treatment of cancellations cannot erase a queue much larger than all observed reductions combined.
+Two features of the sequence can improve on this benchmark. The first is the peak of cumulative cancellations less cumulative additions, measured from insertion. If too little depth was ever left ahead of the order to absorb the remaining trades, the order had to execute under the model. The second is gross quantity removed through the last trade. When the queue clears only because of later cancellations, those cancellations cannot have advanced the order in time to trade. An analyst can maintain both statistics in one pass. Their value depends on the trading mechanism and on the price of making a categorical error.
 
-The result depends on how long the displayed price survives. In a separate record of Bitcoin contracts, the tested level regularly disappears. An incoming sell order can exhaust the historical bids and have an unexecuted remainder. The same seller could have traded more had an extra bid been present. I leave such cases unresolved in the main calculation. This distinction separates a bound on the allocation of recorded volume from a claim about demand that was never observed.
+I evaluate this comparison on five stocks across all seven 2019 sample dates in Nasdaq’s BX directory. I fixed the main design before scoring those files. The data contain \resN{} sampled orders. The ordered rule resolves 173 cases and reopens six because its implications conflict. This amounts to \resRate{} fewer undecided outcomes per 10,000 exposures. The rule also makes \resExtraRate{} additional mistakes per 10,000. Most new decisions rule out a fill. Those exclusions are more reliable in this sample than the new positive classifications. Minimum depth and removals through the last trade capture much of the improvement.
 
-A second test uses a sample in which anonymous order identifiers reveal which displayed orders received executions. On a full day of Nasdaq messages for five stocks, I select additions to existing best quotes. I use order identifiers for the stopping rule and outcome, withholding them from the allocation calculation. The ordered bounds narrow the range of unknown outcomes. Exceptions rise as the bounds narrow, with most in two symbols.
+The exercise includes two checks on interpretation. First, an order can be withdrawn quickly, and withdrawal may be informative. I separate the observed exposure of an actual order from a fixed-clock measure of trades against later arrivals. Second, priority is an economic assumption. Nasdaq PSX moved from price setter pro rata to price/display/time on November 1, 2019. I apply the same first-come rule on either side of this change and compare it with BX for the same stocks on the same dates. This check asks whether the rule's errors track an institution that should matter to it. Only two sample dates follow the change.
 
-\subsection{Relation to prior work}
+A final application studies the allocation of historical trades to an additional one-contract bid on Kalshi. The bid is hypothetical. In football, gross removals already rule out nearly all of the execution suggested by observing a trade at the bid. The ordering of the messages adds no further restriction to any full-window comparison at one minute. In Bitcoin, much of the information arrives before the observed level empties. On the same usable histories, the sequence raises the underdog lower endpoint from \resCoinBefore{} to \resCoinForced{} contracts. Neither exchange supplies the missing counterfactual of how traders would have reacted to the extra bid.
 
-\citework{foucault}{Foucault (1999)} models the choice between immediacy and a better price. \citework{lo}{Lo, MacKinlay, and Zhang (2002)} compare actual limit orders with hypothetical executions constructed from market data. \citework{moallemi}{Moallemi and Yuan (2017)} study the value of queue position. I examine the prior measurement question of which recorded trades could reach a buyer joining the back of a displayed queue.
+\subsection{Relation to the literature}
 
-The closest methodological comparison is \citework{danait}{Danait, Zamora, and Boier (2026)}. They vary cancellation allocation while preserving aggregate book paths and establish front--back execution ordering for a virtual order. Their evidence uses Tokyo Stock Exchange data. I adopt the same partial-identification perspective. The incremental questions here concern the role of matching individual reductions across clocks, the loss of information at an exhausted price, and the change in classification errors when the analyst moves from aggregate totals to message order. I test the latter against anonymous order references on a second venue. The tests address the empirical coverage of the bounds under observable market conditions.
+\citework{foucault}{Foucault (1999)} studies the choice between liquidity provision and immediate execution. \citework{moallemi}{Moallemi and Yuan (2017)} value a place in a queue. A prior issue for measuring that value is whether an observed transaction could reach the proposed position. \citework{lo}{Lo, MacKinlay, and Zhang (2002)} compare actual execution times with hypothetical measures. \citework{chakrabarty}{Chakrabarty et al. (2006)} model execution and cancellation as competing risks. My label records an event during a particular exposure. It does not extrapolate a survival curve beyond a voluntary withdrawal.
 
-On Kalshi, \citework{burgi}{Bürgi, Deng, and Whelan (2026)} study realized maker and taker outcomes. \citework{becker}{Becker (2026)} decomposes transfers in transaction data into execution and selection components. These approaches analyze trades that occurred. My unit of observation is an opportunity to submit an additional order, including occasions on which no recorded volume could reach it. That choice of denominator matters for evaluating what a prospective liquidity supplier might earn.
+The closest work is \citework{danait}{Danait, Zamora, and Boier (2026)}. They hold an aggregate book path fixed, vary the allocation of cancellations, and order the execution outcomes of a virtual position between front and back allocations. I build on that result. The question here is which part of the \emph{path} can be discarded. I characterize what remains unidentified at the endpoints, derive two sequence statistics for the first share under a protected-size restriction, and measure the errors of both classifications against actual order references. The application to an absent bid relaxes the protected-size restriction.
 
-A favorite--longshot test motivated the study. \citework{moshrefi}{Moshrefi (2026)} and \citework{shah}{Shah (2026)} emphasize timing in prediction-market calibration. Section~\ref{sec:motivation} and Appendix~\ref{app:history} explain why waiting at the bid appeared attractive. The queue analysis followed that screen and an internal review. All empirical comparisons in the paper are retrospective.
+The loss comparison follows the logic of classification with a rejection option \citework{chow}{(Chow, 1970)}. I do not estimate a trader's utility from these data. \citework{jurich}{Jurich (2020)} studies trading volume under alternative precedence rules on PSX. Changes in liquidity supply and routing can accompany changes in priority, which limits the interpretation of a comparison over time. For prediction markets, \citework{burgi}{Bürgi, Deng, and Whelan (2026)} analyze outcomes of transactions between makers and takers. Here the denominator also includes opportunities for which a resting bid could receive no recorded trade.
 
-\section{Measuring execution at a displayed price}
-\label{sec:model}
+\section{What the order of messages identifies}
+\label{sec:setup}
 
-\subsection{Market, clock and order}
+\subsection{Information and target}
 
-A binary event contract typically pays one dollar for the realized side and zero for the other. A YES book with best bid $b$ and best ask $a$ implies a NO bid of $1-a$ and a NO ask of $1-b$. I express trades, quotes and resting quantities in the units of the proposed side. A YES bid can receive an execution from a NO-initiated purchase. Using the opposite side's price without complementing it would reverse the direction test.
-
-Kalshi ranks orders by price and then time under its ordinary matching rule \citework{rulebook}{(Kalshi, Rule 5.9)}. I study a hypothetical one-contract bid submitted at a displayed price $p$. Its price and direction are determined from information received by submission. If the bid would immediately trade at arrival, I treat the post-only instruction as rejected \citework{limits}{(Kalshi, 2026c)}. No order is actually submitted. The researcher observes the original market as it evolved without that extra bid.
-
-Let $Q$ be the visible quantity at $p$ ahead of the new order upon arrival. Index subsequent changes at $p$ in their recorded order by $j=1,\ldots,J$. Let $B_j$ denote the visible quantity after message $j$, with $B_0=Q$. Define each decrease $d_j$ and cumulative gross reductions $R_j$ by
+A displayed order of size $S>0$ joins $Q>0$ shares on one side at one price. Call it the tag. The outcome $Y$ is one if at least one of its shares executes visibly during the observation. The exposure ends before the first cancellation of any part of the tag or at an earlier stopping event specified in Section~\ref{sec:sample}. Trades, including those that complete the tag, remain in the record. Index the subsequent quantity changes at the fixed price by $j=1,\ldots,T$. At insertion $j=0$ all flows are zero. Cumulative additions, visible executions and other reductions are $I_j$, $A_j$ and $C_j$, respectively. With $R_j=A_j+C_j$, displayed depth is
 \begin{equation}
- d_j=(B_{j-1}-B_j)_+,\qquad R_j=\sum_{k=1}^j d_k .
+ B_j=Q+S+I_j-R_j. \label{eq:book}
 \end{equation}
-Gross reductions differ from the net change because new orders can join. For a linked event, $a_j=d_j$ if the decrease is a trade and zero otherwise. Set $A_j=\sum_{k=1}^j a_k$ and $A_0=R_0=0$. I treat the volume of new orders at the same price as behind the hypothetical unit.
+Here and below a cancellation includes the removal of a displayed order upon deletion or replacement. A new reference on replacement is a new arrival.
 
-\subsection{What aggregate totals can establish}
+The benchmark observes $(Q,S,A_T,R_T,B_T)$. It can infer $I_T$ and $C_T$ from accounting. The ordered rule observes each addition, cancellation and execution in sequence. Neither rule sees the identity of the affected order. Both know when the observation stops. The exercise reconstructs past execution. Terminal depth would be unavailable at the time a trader chooses a limit price.
 
-Throughout the allocation exercise, I hold the recorded price path and the sequence of executed quantities fixed. Every execution is visible and matched once. There is no hidden priority, queue jumping, induced order response or additional executable residual. The hypothetical unit is a marker of priority on the historical path. A unit of credit measures potential displacement of an observed trade. The marker never adds volume to the measured historical book.
+Assume all displayed shares at this price are eligible and served first in, first out (FIFO). New shares join behind, and every execution consumes the front. Nontrade removals can fall anywhere except on the tag. The anonymous model allows a decrement to be divided across shares of distinct orders. It abstracts from non-displayed interest, minimum quantities, participant restrictions, reserve priority and the indivisibility of a message tied to a particular reference. Thus its feasible sets can be wider than those obtained when a particular exchange's order-level restrictions are imposed. Appendix~\ref{app:proof} gives a feasibility test. I retain empirical failures of these assumptions in the evaluation.
 
-The optimistic convention credits $T=\min(1,A_J)$. The trade-only convention credits $L_0=\min(1,(A_J-Q)_+)$. Under the maintained allocation assumptions, at most $R_J-A_J$ can be cancellations of orders ahead. If $A_J\leq R_J$, the whole-window upper endpoint is therefore
+\subsection{A benchmark that uses terminal depth}
+
+Use a binary interval $[L,U]$. A singleton asserts a definite answer and $[0,1]$ leaves the outcome undecided. Write $A=A_T$ and $R=R_T$. The strongest implications in the anonymous model using only the benchmark inputs, on compatible records, are
 \begin{equation}
- U_0=\min\{1,A_J,(R_J-Q)_+\}.
- \label{eq:aggregate}
+ L_E=\ind\{A>Q \ \text{or}\ B_T<S\},\qquad
+ U_E=\ind\{A>0,\ R>Q\}. \label{eq:terminal}
 \end{equation}
-This is a necessary capacity condition for reallocating recorded executions. Counting every reduction as a cancellation and then crediting the same trades again would advance an order twice.
+If executions alone exceed the original queue, at least one share reaches the tag. Even with fewer executions, an unfilled tag would require $B_T\ge S$. Conversely, no trade can reach the tag without trading and more than $Q$ gross removals. The bounds use the amount of stock that leaves the queue, which can exceed the net reduction in displayed depth. Appendix~\ref{app:proof} constructs allocations attaining both endpoints.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=.97\linewidth]{figures/allocation.pdf}
-\caption{Two allocations of the same reductions. Two original units precede a one-unit marker. Two units join behind it, two cancel, and one trades. The squares show historical depth. The diamond tracks credit and contributes nothing to the visible totals. The first allocation gives the marker one unit of credit, the second zero.}
-\label{fig:example}
-\end{figure}
+\subsection{Two statistics from the sequence}
 
-Figure~\ref{fig:example} illustrates why even a fully reconciled path can leave priority ambiguous. It also suggests a way to tighten the upper endpoint. If the one-unit trade occurred \emph{before} the two cancellations, the historical totals would be identical, yet no trade could have reached the marker. A later cancellation cannot improve an earlier queue position.
-
-\subsection{Using the order of messages}
-
-For fixed execution labels and a persistently displayed price, define the ordered endpoints
-\begin{align}
- U &= \min\left\{1,\sum_{j:a_j>0}
-             \big[(R_j-Q)_+-(R_{j-1}-Q)_+\big]\right\},
-             \label{eq:hi}\\
- L &= \min\left\{1,\max_{0\leq j\leq J}
-                         (A_J-A_j-B_j)_+\right\}.
-             \label{eq:lo}
-\end{align}
-Equations~\eqref{eq:hi} and~\eqref{eq:lo} bound credit $D$ under the displayed first-in, first-out (FIFO) allocation model,
+Define $M=\max_{0\le j\le T}(C_j-I_j)$ and let $\tau$ be the index of the last execution, with $\tau=0$ when $A=0$. Consider
 \begin{equation}
- 0\leq L_0\leq L\leq D\leq U\leq U_0\leq T\leq 1 .
- \label{eq:chain}
+ L_P=\ind\{A+M>Q\},\qquad U_P=\ind\{A>0,\ R_\tau>Q\}.
+ \label{eq:path}
 \end{equation}
 
-\textit{Argument.} Cancel ahead whenever possible. Immediately before message $j$, at least $(Q-R_{j-1})_+$ original units must still stand ahead. Only an execution can receive credit for the part of a decrease beyond the original queue. Summing those parts gives equation~\eqref{eq:hi}. For the lower endpoint, after any prefix $j$ at most $B_j$ can still stand ahead, even if every feasible cancellation came from behind. Later additions do not gain priority. Additional recorded trading beyond $B_j$ must reach the marker. Taking the largest such requirement gives equation~\eqref{eq:lo}. The prefix $j=0$ yields $L_0$. Summed excess reductions cannot exceed either $A_J$ or $(R_J-Q)_+$, which gives $U\leq U_0$. Equation~\eqref{eq:chain} concerns divisible volume. Order indivisibility, hidden volume or priority exceptions can make the feasible set different.
+\noindent\textbf{Proposition 1.} \textit{For a compatible sequence under the anonymous model, \eqref{eq:path} gives the smallest and largest feasible first-fill indicators. Relative to \eqref{eq:terminal}, a new forced fill requires}
+\begin{equation}
+ \max\{0,C_T-I_T\}\ \le Q-A < M . \label{eq:peak}
+\end{equation}
+\textit{A newly excluded fill requires $A>0$ and $R_\tau\le Q<R_T$. Each condition is also sufficient.}
 
-For repeated keys within one millisecond, I preserve file order. Each print consumes a distinct matching decrement. Among equal-size candidate decrements, assigning execution labels as late as possible maximizes the upper endpoint because cumulative reductions are nondecreasing. The earliest assignment maximizes each prefix's traded volume and minimizes the lower endpoint. I make these assignments separately for each key. A missing match makes the case unresolved. Appendix~\ref{app:rep} describes the synthetic enumeration checks.
-
-\subsection{Where that argument stops}
-
-Consider a single contract bid at 40 cents. A seller sends an immediate-or-cancel order for two units at 40 cents. One executes and the other is canceled. The tape shows $Q=A_J=R_J=1$, so equation~\eqref{eq:aggregate} gives zero. If a second bid had been present behind the first, exactly the same instruction would have filled both. The seller's unexecuted demand cannot be recovered from completed trades. Unchanged incoming instructions alone do not imply unchanged execution volume.
-
-For the hypothetical markets I require strictly positive historical depth throughout the interval. I assign $[0,1]$ to a unit whose price disappears, whose initial level is missing, or whose history exhibits a reset, incompatible times, an unlinked execution or a trade through the bid. This retains uncertain signals in both the denominator and the range. A known post-only rejection receives $[0,0]$. Even persistent displayed depth cannot prove the absence of hidden or induced flow. All endpoints remain conditional on the model and on successful admission for eligible bids.
-
-\section{Data and empirical design}
-\label{sec:data}
-
-\subsection{Football market windows}
-
-The overlapping historical depth and tape files cover \resGames{} games from September through November 2026. Both participant listings are available for each fixture. The alphabetically first ticker is the reference instrument. I classify the other listing separately at its own prices and retain it as a within-game check. Both listings enter as separate measures of the same game. One game with fractional settlement is retained.
-
-The pre-existing trade archives cover five minutes beginning one minute after each of two recorded signal times. The signals are 15 and 60 minutes before the archived start. For the primary comparison I determine the cheaper side 15 minutes before the listed start, wait one minute, and use its bid at that instant. Thus the nominal submission is 14 minutes before the archived start. The decision uses the YES midpoint. Above 50 cents YES is the favorite and below it YES is the underdog. I skip exact ties. The side stays fixed if the price changes.
-
-The recorded start can reflect a revised schedule. The study conditions on those historical windows. A trader could not use a schedule update that had yet to occur. I therefore estimate queue capacity in the observed windows and make no claim to have reproduced a contemporaneous calendar strategy. The substantive comparisons include the opposite side, both listings, both recorded leads and both transit assumptions. The earlier review had already examined the 15-minute underdog example before these extensions.
-
-\subsection{Two clocks, one recorded price path}
-
-The \citework{kac}{KacData} archive supplies \resMessageCount{} messages from \resDays{} listing-day files across the two NFL listings. Each snapshot replaces both ladders. I add signed changes at each price in file order and check every closing snapshot. All agree. The vendor generates the closing snapshots from its own stream, so this is a book reconstruction check. Three backward steps in receipt time on the first listings are handled with a running maximum.
-
-For signal and bid selection I use only messages received by the recorder by each deadline. For modeled admission and queue events I use the exchange timestamps on deltas. I adjust the received book to include intervening exchange changes by the arrival cutoff, including changes received later that had already occurred at the venue. These later receipts never determine the submitted price. The primary order is assumed to arrive after 250 milliseconds and rest for 60 seconds with symmetric submission and cancellation delays. I also use one-second transit and lifetimes of 1, 5, 15, 30, 120 and 240 seconds.
-
-Kalshi trade timestamps carry finer precision than the millisecond timestamps on the depth changes. I assign trades to their exchange millisecond, match their quantities in the chosen side's convention, and exclude both boundary milliseconds from active execution. The arrival book includes changes through the arrival millisecond. The NFL prints require an explicit non-block flag. Matching uses multiplicities, so two equal trades cannot share a single decrement. Agreement of keys does not establish common order identity.
+To see the lower implication, suppose the tag never trades. After any prefix $j$, no more than $B_j-S$ shares can still be ahead. The remaining executed volume must satisfy $A-A_j\le B_j-S$. Substituting \eqref{eq:book} gives $A+C_j-I_j\le Q$. Testing this inequality at insertion and at the end gives exactly $L_E$. A strict gain requires an interior maximum large enough to cross the threshold. For the upper implication, gross reductions can help only up to an execution. Once trading ends, removing stock cannot create an earlier fill. The constructive proof is in Appendix~\ref{app:proof}.
 
 \begin{table}[htbp]
-\centering\small
-\caption{Linkage of NFL trade records and displayed reductions}
-\label{tab:clock}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\centering
+\caption{Two histories with identical totals and depths}
+\label{tab:example}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrcc@{}}
 \toprule
-& & & \multicolumn{2}{c}{Prints matched} & \multicolumn{2}{c}{Windows with $A>R$}\\
-\cmidrule(lr){4-5}\cmidrule(l){6-7}
-Listing & Lag (ms) & Prints & Receipt & Venue & Receipt & Venue\\
+Flow at the price & $B_T$ & $\min B$ & $M$ & $R_\tau$ & $E$ & $P$\\
 \midrule
-\tablerows{generated/alignment.tex}
+Cancel 2, add 2, trade 2 & 2 & 2 & 2 & 4 & $[0,1]$ & $[1,1]$\\
+Trade 2, add 2, cancel 2 & 2 & 2 & 0 & 2 & $[0,1]$ & $[0,0]$\\
 \bottomrule
 \end{tabular*}
-\notes{Each row covers both directions and both leads at a 60-second lifetime. To isolate clock effects the diagnostic freezes the earlier tape window with strict microsecond boundaries. Receipt restricts reductions to the vendor receipt window. Venue permits reductions in the exchange millisecond of each qualifying trade. The main allocation applies the complete-millisecond convention described in the text.}
+\notes{The tag adds one share behind three. A two-share trade can consist of two one-share executions. Both histories start at four and pass through depths two, four and two. The timing of trades distinguishes the histories even when the entire sequence of depths is available.}
 \end{table}
 
-The aggregate condition $A\leq R$ can conceal a linkage failure. For the first listing at 250 milliseconds, it passes every window even though three of 27,492 individual executions lack a matching reduction in the receipt window (Table~\ref{tab:clock}). On the venue clock every one has a match. At one-second transit the receipt window also produces one aggregate failure that disappears on the venue clock.
+Table~\ref{tab:example} gives the limiting example. The depth path by itself is identical in both rows. The event types matter. Once executions and cancellations are distinguished, an archive that keeps the running peak $M$ and overwrites $R_\tau$ at each execution can reproduce both binary decisions without retaining the entire message stream. Determining which decrements are trades, checking the integrity of the price history and verifying the stopping rule may still require the full source.
 
-A second recorder, \citework{eye}{Kalshi Eye}, provides top-of-book changes for October 25. All best prices match at 280 comparison points across 12 first listings. Both sizes match at 267. Each of the 46 side-specific entry queues covered at baseline arrival has the same initial size in both records. These repeated observations come from one day. They check prices and sizes, leaving priority inside each level unknown.
+\section{Order-level evaluation}
+\label{sec:sample}
 
-\subsection{A different trading environment}
+\subsection{Design and data}
 
-To assess how much the persistent-level condition matters, I repeat the exercise on the 96 Bitcoin contracts opening at quarter-hour intervals on October 25, 2026 UTC. I exclude the four openings in the vendor's reported incident hour, leaving \resCoin{} contracts. This recorder supplies \resBtcRows{} depth rows for the day. The signal uses the book at minute five of a 15-minute contract. The submission price uses minute six. These fixed exchange sessions avoid reliance on a sports calendar.
+The development sample is Nasdaq's continuous session on June 21, 2012 for AAPL, AMZN, GOOG, INTC and MSFT, as supplied by \citework{lobster}{LOBSTER}. I used that day to investigate how the stopping rule could favor a classifier. The Kalshi examples also predate the principal evaluation. I then recorded the symbols, dates, rules, conflict treatment, horizons and loss comparisons before examining outcomes in the 2019 BX files. The design is an internal, versioned record, not a public registration. I distinguish subsequent diagnostics from that comparison throughout.
 
-The Bitcoin data contain every archived trade type without a separate block indicator. I include the recorded prints and require compatible displayed reductions for allocation. The Bitcoin comparison is an all-print diagnostic with different coverage from the NFL tape. The reconstructed directions agree with all 92 exchange candle classifications. All four prices agree on 90 pairs. The one-day sample overlaps the broader cryptocurrency study. It supplies a contrasting environment, with no independent inference across days or attribution of differences solely to the asset.
+The evaluation uses every 2019 trading date in the \citework{itch}{Nasdaq BX sample directory}. The seven files contain 330,115,780 exchange-wide frames. I seed the displayed book with premarket messages, maintain every active reference for the five symbols, and retain the 9:30 a.m.\ to 4 p.m.\ Eastern session. I update the depth at the resting price, including when an execution reports a different transaction price. I exclude separate nondisplayed prints. An execution against a displayed reference reduces that reference exactly once. A cancel-replace retires the old reference before inserting the new one. The original ordering breaks timestamp ties. Appendix~\ref{app:replay} details the checks and replication files.
 
-\section{The cost of assuming priority}
+I take the first addition that joins an existing best price on each stock, side and exchange second. Both quotes must be present, positive and uncrossed. Displayed depth must rise by the tagged amount. I hold the price fixed as the quote moves. The window starts just after insertion and excludes the 60-second cutoff. It ends earlier at session close, just before the first own cancellation, deletion or replacement, just before leaving the ten visible levels, or before an interruption. If an observed reduction empties the level first, that reduction is included. Visibility is truncated in the same way on both equity feeds. Shorter cutoffs truncate the original sample without choosing fresh orders.
+
+\begin{table}[htbp]
+\centering
+\caption{How observations end}
+\label{tab:exposures}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Sample & Scheduled & Own cancel & Empty & Exit & Close & 60 s\\
+\midrule
+\tablerows{generated/exposures.tex}
+\bottomrule
+\end{tabular*}
+\notes{The first two rows follow actual orders. The Nasdaq row is the 2012 development day. The last row follows a fixed clock with no actual tag. Columns after scheduled are mutually exclusive stopping reasons. No missing initial observation, failed join check or interruption affects these rows. A fill can precede the stopping event.}
+\end{table}
+
+Of the \resN{} BX orders in Table~\ref{tab:exposures}, \resHits{} trade at least once. Another \resWithdrawn{} have a withdrawal before any visible execution, and \resRest{} end for other reasons without a fill. The own-cancel column includes \resPartial{} withdrawals after a partial fill. Counting every withdrawal as a failure would mislabel those orders. Only 997 observations reach a full minute. The stopping time is held fixed across methods and is itself information. An analyst with anonymous depth alone cannot generally recover the time of the tag's withdrawal.
+
+\subsection{A second outcome on a fixed clock}
+\label{sec:marker}
+
+At the start of each regular-session minute I locate both best prices just before the minute begins. A marker with $S=0$ separates orders already present from subsequent arrivals. Its label is one if a later arrival at that price receives a visible execution. This measures displacement of the initial queue. Unlike a tag, a marker cannot withdraw. A price that empties without executing a later order can have label zero. I never infer a positive label for a marker from an empty price alone.
+
+The primary marker comparison requires a continuously visible, positive level throughout the minute. I report every scheduled slot, including those that fail this requirement. A subsequent diagnostic follows a second group only through the first emptying change. It says nothing about later activity at the same price. The conditioning events differ, so I report the two groups separately. Neither outcome measures the execution probability of an order added to the historical market.
+
+\subsection{Scoring and uncertainty}
+
+The empirical tape can contradict the maintained FIFO model. If $L>U$, I log a conflict and assign $[0,1]$ without consulting the outcome. This treatment is fixed for the main comparisons. A wrong positive is a forced fill with no observed execution. A wrong negative is an excluded fill that occurs. With $m$ such errors, $u$ undecided outcomes including conflicts, $n$ exposures, and a cost $c$ of leaving a case undecided relative to a wrong decision, define
+\begin{equation}
+ \mathcal L(c)=10{,}000\,(m+cu)/n,\quad
+ \Delta(c)=10{,}000\,\frac{m_P-m_E-c(u_E-u_P)}{n}. \label{eq:cost}
+\end{equation}
+A negative difference favors using both sequence statistics. I report $c=0.01$ and $0.05$ and the exact cost at which the sample ranking changes. The unit is an error equivalent per 10,000 exposures. It has no conversion to dollars without specifying the decision that follows a classification. I also price a conflict as one error in a sensitivity calculation.
+
+Observations can share many of the same messages. The dates form a convenience sample, and the stocks were inherited from the development files. Order counts therefore describe the evaluated paths. I show the paired changes by date and stock, equal-date weighting and the effect of omitting dates. With seven common calendar shocks, a test that treats each order as an independent draw would give spurious precision \citework{cameron}{(Cameron and Miller, 2015)}. I report no order-level significance test.
+
+\section{How much information is in the sequence?}
 \label{sec:results}
 
-\subsection{Frequent trading can coexist with negligible capacity}
+\subsection{What terminal depth already explains}
 
-On the reference NFL underdog side, the median displayed quantity at the bid is about 1.28 million contracts. Opposing trading at that price amounts to a median of 0.185\% of the initial queue. Every one of the \resMatched{} at-price prints matches a separate reduction. The largest traded share is 15.63\%. With no credit for cancellations ahead, the trade-only convention therefore credits zero contracts. Assigning all feasible cancellations ahead raises the total upper endpoint to \resMaxUnits{}.
+The trade and removal totals leave 2,390 of the \resN{} BX outcomes open (Table~\ref{tab:methods}). Knowing only whether the price emptied reduces the count to 426. Allowing for the entire submitted size at the last observation brings it to \resTerminal. Of the \resHits{} positive labels, \resEmptyHits{} occur in observations that end at zero depth. Every one of these depleted tags traded, as the stopping rule implies. In all, 6,002 exposures end with depth below the tag size, with no false positive from this condition. That fact primarily checks accounting and the censoring rule.
 
 \begin{table}[htbp]
-\centering\footnotesize
-\caption{One-unit NFL bids at 250 milliseconds of transit and 60 seconds of life}
-\label{tab:primary}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrlrrrrrr@{}}
-\toprule
-Listing & Lead & Side & Touch & $Q$ (000s) & $T$ & Open & $[L,U]$ & Gap\\
-\midrule
-\tablerows{generated/priority.tex}
-\bottomrule
-\end{tabular*}
-\notes{Each row has 168 separate signals. Lead is minutes before the archived start at classification. F denotes the favorite and U the underdog. Touch counts any qualifying volume at the bid. $Q$ is median displayed quantity in thousands. $T$ sums volume capped at one per signal. Open counts unresolved cases given the full range of zero to one. The next column sums sample endpoints. Gap is $100\sum_i(T_i-U_i)/N$ in contracts per 100 attempted bids. Rows overlap.}
-\end{table}
-
-The gap in Table~\ref{tab:primary} is a lower bound on the difference between optimistic volume credit and model-compatible credit, conditional on the maintained assumptions. It measures units per 100 attempts. It is neither a profit measure nor an estimate of a trader's observed fill probability. In the reference comparison, it is \resExcess{}. The same gap is 83.33 for the alternative listing's underdog and 81.58 for favorites on the reference listing. The direction with the largest initial queue need not have the fewest trades at its price.
-
-The gap ranges from 84.79 to 87.27 units per 100 when each submission date is removed in turn. All \resGames{} observations span \resDates{} UTC submission dates and \resWeekCount{} Monday-based weeks. Resampling whole dates with replacement and recomputing the paired difference gives a 95\% percentile interval of \resDateCI{} units per 100. Resampling weeks gives \resWeekCI. The two candidate units occur in October. September, October and November have 48, 60 and 60 games, with differences of 91.67, 86.67 and 80.20 units per 100. Across individual weeks the difference ranges from 72.14 to 100 units per 100 attempts. These are descriptive sampling checks on a selected calendar. The 10,000 draws preserve paired observations and the number of games in each sampled block. A short run of weeks cannot capture all dependence across teams and dates \citework{cameron}{(Cameron and Miller, 2015)}.
-
-\subsection{Order duration and loss of identification}
-
-In the first second, 68 of the NFL reference bids already encounter opposing volume. None has positive capacity after accounting for priority. By four minutes, 165 of 168 have seen trading and up to seven may receive credit. Five of the seven units come from treating depleted levels as fully unresolved. The rising upper endpoint reflects both new execution opportunities and a loss of identifying information.
-
-\begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/horizons.pdf}
-\caption{Underdog credit as the lifetime changes. Both panels use 250 ms of transit. The dashed series credits up to one unit of at-price volume per attempt. The shaded region gives the conditional range, with unresolved histories assigned $[0,1]$. The NFL panel uses the reference listing and the 15-minute signal. Each horizon uses the same opportunities.}
-\label{fig:duration}
-\end{figure}
-
-\begin{table}[htbp]
-\centering\small
-\caption{Cumulative volume credit and conditional endpoints by lifetime}
-\label{tab:duration}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
-\toprule
-&\multicolumn{3}{c}{NFL, 168 signals}&\multicolumn{3}{c}{Bitcoin, 92 signals}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-7}
-Seconds & $T$ & Unresolved & Range & $T$ & Unresolved & Range\\
-\midrule
-\tablerows{generated/horizons.tex}
-\bottomrule
-\end{tabular*}
-\notes{The figures are totals in units, except that unresolved is a count of windows. A known rejection receives no credit. An endpoint for a given lifetime uses only the information retained for that lifetime. The envelopes are not confidence intervals.}
-\end{table}
-
-The Bitcoin contrast is substantial (Figure~\ref{fig:duration}). Six of the \resCoin{} underdog bids are rejected at 250 milliseconds. Of the remaining 86, \resCoinUnknown{} are unresolved at 60 seconds, leaving a range of one to 83 units. The displayed level empties in 80 histories. One of these also fails a path-quality check. The other six admitted histories have complete paths. Treating an exhausted level as evidence of a fill would assume an answer to the missing-demand problem.
-
-Table~\ref{tab:duration} estimates each lifetime separately. A lower endpoint can fall when a longer path becomes unresolved. As a follow-up, suppose a bid has the same priority and path until its cancellation regardless of its eventual lifetime. Cumulative execution cannot fall with a later cancellation. At each horizon $h$ I can then replace the lower endpoint by $\max_{s\leq h} L_s$ and the upper by $\min_{s\geq h} U_s$, separately for every opportunity. At one minute this changes Bitcoin underdogs to $[6,83]$ and favorites from $[1,81]$ to $[13,81]$. The reference NFL underdog range remains $[0,2]$. This extra restriction does not identify individual fills.
-
-\subsection{Cash and the importance of which orders trade}
-
-Let $Y_i$ denote the selected side's dollar settlement. A modeled credit of $d$ units at $p_i$ earns $d(Y_i-p_i)$ less its applicable fee and rounding adjustments. For each signal I enumerate admissible hundredths between the endpoints and add the minimum and maximum net amounts across signals. Unresolved opportunities may remain idle. I do not require that every endpoint allocation across related contracts occur in one feasible portfolio.
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Cash at the posted price under alternative priority assumptions}
-\label{tab:cash}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
-\toprule
-& & \multicolumn{3}{c}{250 ms transit} & \multicolumn{2}{c}{1 s transit}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-7}
-Market & Side & Rejects & Touch (\$) & Range (\$) & Rejects & Range (\$)\\
-\midrule
-\tablerows{generated/cash.tex}
-\bottomrule
-\end{tabular*}
-\notes{The NFL rows use the 15-minute lead. All orders have a one-minute active window. Touch prices the volume convention $T$. The ranges use the ordered endpoints for that horizon and modeled maker charges. Positive lower amounts require the maintained admission and allocation assumptions.}
-\end{table}
-
-The two NFL reference underdog candidates both lose if fully credited. Hence the conditional net range is $[-\$0.6880,\$0]$. The other listing has a positive lower endpoint driven by one unit forced by the allocation model. That entry is a single conditional observation. Changing the assumed admission or allowing the order to remain entirely idle can erase its gain. In Bitcoin both signs remain possible for each side (Table~\ref{tab:cash}). A zero maker charge has little power to resolve uncertainty of this magnitude.
-
-\section{An order-level check on Nasdaq}
-\label{sec:validation}
-
-\subsection{A setting with execution labels}
-
-A hypothetical Kalshi order has no identifier against which to check its outcome. The \citework{lobster}{LOBSTER} sample makes a different exercise possible. It provides \resNasMessages{} messages with corresponding ten-level books for five Nasdaq stocks on June 21, 2012. I can follow an existing displayed order and compare its first visible execution with the range calculated from the price path. This is a historical test of the allocation logic on a separate venue. It cannot establish the actual execution probability of a Kalshi order.
-
-I identify orders that join the existing best quote on their own side. To limit repeated observations in busy bursts, I select the first such submission per stock, side and exchange second. I require a positive uncrossed book before and after submission and verify that the increase at the price equals the submitted size. Of 450,559 joins, \resTagged{} orders meet the sampling rule. All selected joins reconcile.
-
-I follow the submitted price until the earliest of 60 seconds, the first cancellation or deletion of the tagged order, disappearance of the level, departure from the ten visible levels, a halt or cross, or session end. I exclude the order's own cancellation from the path. A visible execution against its identifier before the cutoff is a positive label. This measures whether the first share executes during the observed exposure. A partial execution counts. A cancellation terminates observation even when it removes only part of the order.
-
-The computation observes the sequence of displayed additions, cancellations and executions at the price. It receives no order identifiers. The identifier supplies the stopping time for own cancellations and the outcome used for evaluation. This design is conditional on realized order management. It does not predict how long the submitter will wait.
-
-For a tagged order, the added shares are included in the historical depth after insertion. Initial quantity ahead is the displayed size immediately before submission. I count the added shares as possible back capacity, a conservative relaxation. For the first-share test, the ordered upper indicator is one if any visible execution occurs after gross reductions, including that execution, have exceeded the initial queue. The lower indicator is one if subsequent trading exceeds the quantity that could still be ahead after some prefix. At insertion I use $Q$ for that comparison. Unlike a hypothetical addition, the observed tag can receive credit on the final recorded execution at a depleted level. I never infer additional demand after depletion.
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{First-share execution against observable Nasdaq order references}
-\label{tab:tag}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
-\toprule
-Stock & Orders & Any print & Trade only & Actual & Lower & Upper & $L$ misses & $U$ misses\\
-\midrule
-\tablerows{generated/tagged.tex}
-\bottomrule
-\end{tabular*}
-\notes{Each column counts sampled orders. Any print requires a visible execution at the submitted price on the same side of the resting book. Trade only requires executed volume exceeding $Q$. Actual requires a visible execution against the sampled identifier. A lower miss predicts forced execution without a matching label. An upper miss rules out an execution that occurred.}
-\end{table}
-
-\subsection{How much information comes from order?}
-
-Table~\ref{tab:tag} reports \resHit{} positive labels, \resTagPct\% of the sample. The any-print rule credits \resTouch{} orders. Of these, \resOver{} have no tagged execution, or 35.13\% of the positive classifications. At the other extreme, counting only trades beyond initial size misses \resIgnored{} executed orders and produces nine false positives. Thus ignoring cancellations and treating every touch as sufficient produce errors in opposite directions.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{figures/tagged.pdf}
-\caption{Execution measures by stock. Horizontal bars connect first-share rates under the two ordered allocations. The observed rate can lie within the aggregate interval even when individual orders violate it. All five stocks share one trading date.}
-\label{fig:validation}
-\end{figure}
-
-Using only the entire window's traded volume and reductions, the lower and upper rules classify 6,170 and 17,850 orders as possible positive outcomes at their respective extremes. Their difference is \resWideRange{} ambiguous classifications. Incorporating order reduces that count to \resTagRange{}, a \resNarrow\% decline. Of the remaining ambiguous orders, 4,535 actually execute. The observed execution share among ambiguous orders is 62.95\%.
-
-The reduction in ambiguity comes at a cost. The aggregate intervals miss \resWideMiss{} individual outcomes. Ordered intervals miss \resTagMiss{}, split equally between observed executions above the upper indicator and nonexecutions below the lower indicator. For every stock, the observed rate lies between the ordered endpoints (Figure~\ref{fig:validation}), which would conceal these exceptions if one checked only totals.
-
-For every sampled price path, I compared the reconstructed quantities at the relevant updates with the contemporaneous stored book. No discrepancy was detected. None of the \resTagMiss{} exceptions involved reuse of an order reference at submission. Twenty-five occur in Intel or Microsoft. The available fields leave the cause unresolved. The exceptions are evidence against treating the maintained matching and priority conditions as universally exact.
-
-\subsection{The cost of an unresolved classification}
-
-How much precision is worth the additional errors? For an illustrative loss calculation, charge one for an incorrect definitive classification, zero for a correct one and $c$ for an ambiguous order. This loss concerns the decision to classify a fill. It is separate from the dollars earned on a trade. The difference in total loss between ordered and whole-window rules is
-\[
-  (28-17)-c\,(11{,}680-7{,}204)=11-4{,}476c.
-\]
-The ordered rule has lower sample loss when $c>\resThreshold$. The cost of uncertainty is a choice for the user of the model. The calculation is retrospective and supplies no estimate of that cost.
-
-Intel and Microsoft contribute \resConcentration\% of the reduction in ambiguity. The corresponding break-even cost is 0.02778 for Apple and 0.01887 for Amazon. Google has no additional classification errors. The pooled threshold masks substantial differences among securities.
-
-\subsection{Censoring and external validity}
-
-Own cancellations stop \resCancelPct\% of sampled histories. Another 12,658 end when the displayed level disappears, 474 leave the visible levels, and six end with the session. Only 5,083 are observed to the full minute without an earlier stop. On this selected subset, 249 have an execution, 1,311 have a trade at the price, and the ordered indicators count 142 to 532. Eight individual outcomes fall outside the ordered interval. Restricting attention to orders that survive an entire minute changes the population.
-
-The observations share one trading day and often overlap in time. I report counts by stock and refrain from independent-order significance tests. Observed executions in this sample concern equity orders submitted by actual participants under their own cancellation policies. They offer a check on the method's classifications, with no direct mapping to a hypothetical one-unit event-contract bid.
-
-\subsection{Shorter observation periods}
-
-I truncated the same order histories at one, five and 15 seconds as a follow-up check. Each earlier cutoff preserves all prior censoring. Table~\ref{tab:benchmarktime} compares classification ambiguity and exceptions across the same orders. At one second, the ordered rule resolves 258 extra cases and misses eight additional observations. At one minute, it resolves \resResolved{} more and misses 11 additional observations. The extra precision comes with exceptions at every cutoff. These nested checks do not supply independent dates.
-
-\begin{table}[htbp]
-\centering\small
-\caption{Ambiguous first-share outcomes and exceptions by observation time}
-\label{tab:benchmarktime}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
-\toprule
- & & & \multicolumn{2}{c}{Ambiguous} & \multicolumn{2}{c}{Missed labels}\\
-\cmidrule(lr){4-5}\cmidrule(l){6-7}
-Seconds & Observed & Any print & Totals & Ordered & Totals & Ordered\\
-\midrule
-\tablerows{generated/validation_time.tex}
-\bottomrule
-\end{tabular*}
-\notes{Each row uses the same \resTagged{} submissions. Ambiguous counts orders for which either first-share outcome is allowed. Missed labels count definitive classifications inconsistent with the observed order. Totals uses the whole-window pair $[L_0,U_0]$. Ordered uses the path of trades and cancellations.}
-\end{table}
-
-\newpage
-\section{Why the measurement matters for returns}
-\label{sec:motivation}
-
-The original return screen examined 27 Kalshi series (Appendix~\ref{app:series}). It selected a side from the decision midpoint and priced one contract at the same side's ask a minute later. The cost of a resting bid depends on who actually trades. Simply removing the fee or substituting the bid while holding the sample fixed cannot estimate the result of posting a limit order.
-
-\begin{table}[htbp]
-\centering\small
-\caption{Historical ask purchases in the original paired sample}
-\label{tab:return}
+\caption{How each additional input changes first-fill classifications}
+\label{tab:methods}
+\small\setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-Family & Eligible & Paired & F (\%) & U (\%) & Free U (\%) & U net (cents)\\
+ & & & & & \multicolumn{2}{c}{Loss per 10,000}\\
+\cmidrule(l){6-7}
+Information & Open & FP & FN & Conflict & $c=.01$ & $c=.05$\\
+\midrule
+\tablerows{generated/methods.tex}
+\bottomrule
+\end{tabular*}
+\notes{All rows use the same \resN{} BX tags at up to 60 seconds. FP and FN count false positives and false negatives. Open includes conflicts. The totals test uses $A>Q$ with $U_E$. The next three rows also test $B_T=0$, $B_T<S$ or $\min_j B_j<S$, respectively. The earlier ordered rule compares $A+M$ to $Q+S$ while retaining $A>Q$ and $U_P$. Its next variant also tests $B_T<S$. Lower only uses $(L_P,U_E)$ and upper only uses $(L_E,U_P)$. Minimum and last trade combines the minimum-depth test with $U_P$. Loss follows \eqref{eq:cost}.}
+\end{table}
+
+The initial comparison in this project gave the path rule the power to exploit interim depth while the totals rule ignored the constraint on final size. Restoring that information reverses the apparent ranking of those particular methods. On BX, the earlier ordered rule leaves 2,192 cases open and makes 20 errors. The endpoint benchmark leaves \resTerminal{} open and makes \resTerminalErrors{} errors. On the development day the corresponding pairs are 7,204 and 28 versus 4,837 and 17. At every nonnegative ambiguity cost the endpoint benchmark outperforms the earlier rule in each of these two samples.
+
+\subsection{Which decisions change?}
+
+Reserving the full tag size at every prefix and using the last trade together leave \resPath{} open cases on BX. Condition~\eqref{eq:peak} forces 42 additional positives, of which four are wrong. Another 131 cases become definite negatives because too many reductions occurred after the final execution. Two are wrong. Thus 167 of the 173 newly decided cases are correct. Separately, six previously decided cases reopen because the lower and upper implications conflict. The net reduction of \resGains{} is \resRelative\% of the uncertainty left by terminal depth, but only 0.155 percentage points of the entire sample.
+
+I use an additional order-reference diagnostic to account for the errors. I reconstruct how much earlier displayed quantity survives at the first tagged trade and whether a later join executes while the tag is still unfilled. I compute these diagnostics after classification. All 14 false positives under $P$ have the latter pattern. In all three false negatives an earlier quantity is still displayed at the first tagged execution. The six conflicts also have this second pattern. The additional compatibility check in Appendix~\ref{app:proof} rejects eight paths, including all six conflicts. I exclude none. The patterns indicate a mismatch with simple displayed-time priority. They do not identify an exchange rule violation or its cause.
+
+\subsection{The cost of using more information}
+
+The pooled break-even value in \eqref{eq:cost} is $6/167$, or \resCrossover\% of one definitive error. At 1\% the change is \resLossOne{} per 10,000 and at 5\% it is \resLossFive. Charging each conflict as an error removes these six cases from the open count and raises the break-even cost to $12/173=6.94\%$. If a false positive instead costs twice a false negative, keeping conflicts undecided, the incremental error cost is $2(4)+2=10$ and the crossing is $10/167=5.99\%$. Either change reverses the ranking at 5\%.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/loss.pdf}
+\caption{Loss relative to the terminal-depth benchmark on Nasdaq BX}
+\label{fig:loss}
+\notes{Panel A varies the cost of leaving an outcome unresolved. The marker is the crossing for the full ordered procedure. Panel B applies that procedure and the benchmark to the same orders on each date. Points below zero in A or left of zero in B favor the refinement. Vertical units in A and horizontal units in B are error equivalents per 10,000 tags.}
+\end{figure}
+
+Figure~\ref{fig:loss} also shows simpler alternatives. Adding only the minimum depth resolves 21 cases at no extra sample error. Combining that minimum with removals through the last trade leaves 152 cases open and makes 13 errors. Relative to that alternative, the full rule decides an additional 21 cases at the price of four extra errors. Its break-even cost rises to $4/21=19.05\%$. I added this combined comparison and the separate upper and lower tests after seeing the original BX results. They describe where the marginal information resides. The comparison does not establish that this combination will perform best on another sample.
+
+\begin{table}[htbp]
+\centering
+\caption{Paired changes across dates and stocks on BX}
+\label{tab:paired}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{New decisions} & & & \multicolumn{2}{c}{Change in loss}\\
+\cmidrule(lr){3-4}\cmidrule(l){7-8}
+Sample & Tags & Right & Wrong & Reopen & Net & $c=.01$ & $c=.05$\\
+\midrule
+\tablerows{generated/paired_days.tex}
+\bottomrule
+\end{tabular*}
+\notes{Right and wrong are new singletons relative to the terminal benchmark. Reopen denotes a previous singleton that becomes a conflict. Net is the reduction in open cases. Each block contains the same observations grouped differently. The last columns are differences per 10,000 tags.}
+\end{table}
+
+Every day shows a net reduction, ranging from three to 80 cases (Table~\ref{tab:paired}). At both costs, three dates favor the ordered rule and four favor the benchmark. The equal-date loss changes are \resDailyOne{} and $\resDailyFive{}$ per 10,000, respectively. Omitting one date at a time gives pooled break-even percentages in \resOmit. Dropping January reverses the pooled 5\% result. INTC contributes 99 of the 167 net decisions and five of six additional errors. Neither AMZN nor GOOG contributes a changed decision. The distribution across names and dates is as important as the pooled crossing.
+
+\subsection{Exposure length and informative endings}
+
+Table~\ref{tab:cut} follows the same orders at shorter horizons. The comparison consistently leaves fewer open cases at the cost of more definitive errors. On the development day the 60-second break-even is just \resDevCross\%. Treating this single day as representative of another venue and year would materially underprice the additional errors.
+
+\begin{table}[htbp]
+\centering
+\caption{Horizon, stopping rule and observable outcome}
+\label{tab:cut}
+\small\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{2}{c}{Terminal} & \multicolumn{3}{c}{Ordered}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-8}
+Exposure & Sample & Hits & Open & Errors & Open & Errors & Conflicts\\
+\midrule
+\tablerows{generated/cutoffs.tex}
+\bottomrule
+\end{tabular*}
+\notes{Positive end excludes depleted levels at the 60-second specification. Full minute further requires an uninterrupted 60-second observation. Hits in the bottom two rows count trades against later arrivals on BX. The latter rows use $S=0$ and a regular minute grid. Four cutoff rows per feed are nested exposures.}
+\end{table}
+
+Of \resPlanned{} scheduled BX markers, \resGrid{} remain visible and positive for a full minute. Only \resSuccessors{} of these see a later arrival trade at that price. The sequence resolves three cases. Both methods miss the same one execution. This subsample provides very little information about the ability to identify positive outcomes. In the 19,364 spells followed only up to depletion, the observed displacement count is 318. Order resolves 83 additional cases without a recorded error. That result concerns the shorter, selected price spells. The remaining 38 slots exit the visibility band. Treating the first \resGrid{} as representative of every scheduled minute would ignore the dominant ending event.
+
+\section{Does the rule detect a change in priority?}
+\label{sec:venue}
+
+An execution against a later arrival while older interest remains visible can reflect the matching rule itself. Size can legitimately affect the allocation. Under the price setter pro rata design announced for PSX, a price-setting order could receive preferential treatment and other eligible interest could receive allocations by size \citework{psxearly}{(Nasdaq OMX, 2014)}. On November 1, 2019, PSX changed to price/display/time priority for all symbols \citework{psxlate}{(Nasdaq, 2019)}. BX supplies a comparison venue with a published displayed time-priority rule \citework{bxrule}{(Nasdaq BX, 2015)}. I test a simplified FIFO model on both venues. I do not implement the PSX pro rata matching engine.
+
+After the BX analysis, I recorded a second design before scoring PSX or the two extra BX sessions. It covers all nine paired dates with complete sample files in both top-level directories. Seven precede the announced change and two follow it. The evaluation reuses the seven original BX days. I hold the five symbols, sampling, 60-second exposure cap, accounting and scoring conventions fixed. I expected the FIFO reconstruction to fail more often on PSX before the change, with a smaller difference on BX.
+
+For this diagnostic a failure is a definitive error or a pair of contradictory implications, counted once. I count contradictions because the proposed mechanism should explain the possibility of the record itself. A contradiction is still an abstention in the loss calculations of Section~\ref{sec:results}. For date $d$ and venue $v$, the failure rate is $f_{vd}=10{,}000(m_{vd}+k_{vd})/n_{vd}$, with $k$ the conflict count. The main comparison averages $f_{\mathrm{PSX},d}-f_{\mathrm{BX},d}$ equally over dates within each regime, then subtracts the later mean from the earlier one.
+
+\begin{table}[htbp]
+\centering
+\caption{Errors and contradictory implications by allocation regime}
+\label{tab:regime}
+\small\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+ & & & & & & & \multicolumn{2}{c}{Failures per 10,000}\\
+\cmidrule(l){8-9}
+Period & Venue & Tags & Traded & FP & FN & Conflicts & All & Traded\\
+\midrule
+\tablerows{generated/regime.tex}
+\bottomrule
+\end{tabular*}
+\notes{These rates pool observations. Traded denotes an exposure with at least one execution at the observed price, irrespective of the tag. FP and FN are errors under the ordered rule. The two rates use the same failure count and different denominators. Before and after refer to the PSX change.}
+\end{table}
+
+The average daily gap is \resVenueBefore{} failures per 10,000 exposures before the change and \resVenueAfter{} after it. The difference is \resVenueChange{} per 10,000. Table~\ref{tab:regime} gives the underlying pooled counts. Figure~\ref{fig:venues} illustrates how much the result varies over the available dates.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/venues.pdf}
+\caption{Matched dates on two trading venues}
+\label{fig:venues}
+\notes{Each vertical segment connects failures of the same FIFO rule on the two venues for the five stocks combined. The dashed line separates sample dates before and after November 1, 2019. Trading dates are not equally spaced in calendar time. Exact counts appear in Appendix~\ref{app:replay}.}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Sensitivity of the matched-venue comparison}
+\label{tab:contrasts}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Weighting & Earlier gap & Later gap & Difference & Omit one date\\
+\midrule
+\tablerows{generated/contrasts.tex}
+\bottomrule
+\end{tabular*}
+\notes{Gaps are PSX less BX per 10,000. The difference is earlier less later. The first row weights dates equally. The second gives each stock equal weight within date. The third retains only exposures with trading at the price and again gives dates equal weight. Differences use unrounded rates. The last column omits one paired date at a time.}
+\end{table}
+
+The PSX rate exceeds the BX rate on all seven earlier dates. The ordering reverses on both later dates. Roughly half the change in the gap reflects the comparison venue. Averaging dates equally, the PSX rate falls from 9.21 to 4.86, while the BX rate rises from 2.08 to 6.42. In the reference data, a first fill occurs while older size remains for 1,238 of 5,174 PSX hits before the switch (23.93\%) and 24 of 1,118 after it (2.15\%). The corresponding fractions on BX are 0.36\% and 1.18\%. This directional diagnostic is consistent with a smaller role for size-based allocation on PSX.
+
+The narrowing survives equal stock weights and removal of any single paired date (Table~\ref{tab:contrasts}). The sign of the \emph{later} gap does depend on weighting. Among price spells with a trade, the average failure rate is higher on PSX in both regimes. Conditioning on a trade selects different populations when trading intensities differ across venues.
+
+Only two dates follow the change, and the first is nearly two months later. The comparison cannot isolate changes in participants, routing incentives, displayed size, eligibility or volatility. The change in BX itself is material. The exercise supplies a diagnostic of institutional sensitivity rather than an estimate of the causal effect of the rule.
+
+\section{From observed orders to hypothetical bids}
+\label{sec:kalshi}
+
+The presence of the tag underlies the terminal test. A bid that was never submitted leaves no such footprint. I use two Kalshi settings to measure how the value of the sequence changes when the researcher observes trades and price-level changes, with neither the proposed order nor a label for its execution.
+
+\subsection{Constructing comparable price histories}
+
+The football archive covers 168 National Football League (NFL) games in September through November 2026. I reconstruct the two team listings separately from \citework{kac}{KacData} book files. The two listings refer to the same games. The Bitcoin archive contains 15-minute contracts on October 25, 2026 \citework{eye}{(Kalshi Eye)}. Of 96 windows, four overlap an incident and \resCoin{} have seeded books. Neither cohort is a probability sample of Kalshi markets.
+
+In football I select the side from the book received 15 minutes before the final recorded start, rounded down to the minute. A separate clock uses 60 minutes. In Bitcoin the decision is five minutes after open. The cheaper side of the midpoint is the underdog and the other is the favorite. At a YES bid $b$ and ask $a$, the NO bid is $1-a$. One minute after the signal, I record the bid on the original side from the received book. I then reconstruct displayed size at that price on the exchange clock after 250 milliseconds of transit. A post-only order that would cross at arrival gets zero. Transit of one second, either listing, and the alternative direction are sensitivities \citework{limits}{(Kalshi, 2026c)}.
+
+The reference lifetime is 60 seconds, assuming equal outbound latency for entry and cancellation. I include the entry millisecond in the arrival book and exclude the arrival and expiry milliseconds from subsequent flow. Each opposing trade must match a separate displayed reduction in side, price, quantity and exchange millisecond. I retain message order for repeated timestamps. Duplicate keys allow multiple assignments. For football the combined book reconstruction covers \resMessageCount{} messages in 382 daily files. Each closing snapshot reconciles. Agreement with the book is necessary but cannot reveal the unobserved order references. The football clocks use retrospective schedules. These replays do not establish historical availability of a live signal.
+
+\subsection{Displacement quantities and depletion}
+
+Consider an additional unit behind $Q$ under displayed FIFO \citework{rulebook}{(Kalshi, Rule 5.9)}. Assume unchanged future instructions, ordinary eligibility, no hidden priority and complete observation of the trades and book changes being allocated. Credit refers to an execution displaced from a later arrival. It can be fractional. At a price that stays positive, the aggregate bounds in contracts are
+\begin{equation}
+ \ell_E=\min\{1,(A-Q)_+\},\qquad
+ u_E=\min\{1,A,(R-Q)_+\}. \label{eq:units}
+\end{equation}
+In particular, the terminal observation cannot itself force an extra unit because the historical level contains no protected tag.
+
+On the path, the upper allocation spends every reduction on shares ahead until the original queue is gone. The lower allocation removes shares behind first when possible. If an execution of size $a_j$ arrives with $q$ shares ahead, it contributes $(a_j-q)_+$ and leaves $(q-a_j)_+$ ahead. A nontrade reduction of size $d_j$ leaves $\min(q,B_j)$ ahead for minimum credit or $(q-d_j)_+$ for maximum credit. Additions leave $q$ unchanged. Credit is capped at one. For indistinguishable decrements, I assign the execution labels as early as possible for the lower calculation and as late as possible for the upper. Appendix~\ref{app:proof} explains the assignment argument.
+
+At a disappearing price there may be additional executable demand. A two-unit sell instruction can trade one unit against a one-unit book and cancel its residual. The tape would look the same if the seller wanted only one. I therefore compare two treatments, always giving the same usable observations to both rules. In the first, any depleted or otherwise unresolved history gets $[0,1]$ throughout. This is a conservative reference. In the preferred treatment, $\ell$ retains credit already compelled strictly before the first millisecond of depletion. Compute both lower rules over the same valid prefix and leave the upper at one. I also use $[0,1]$ for unavailable arrival depth, a reset, an invalid record, a failed match or an unexplained inferior-price trade on a path that otherwise remains visible. Rejected orders stay at zero. An unresolved interval is a statement about information, not a random fill assumption.
+
+\begin{table}[htbp]
+\centering
+\caption{One minute at the bid on Kalshi}
+\label{tab:markets}
+\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrrr@{}}
+\toprule
+ & & & & & & \multicolumn{2}{c}{Full fallback} & \multicolumn{2}{c}{Keep prefix}\\
+\cmidrule(lr){7-8}\cmidrule(l){9-10}
+Sample & Side & $n$ & Touch & Linked & Open & Totals & Order & Totals & Order\\
+\midrule
+\tablerows{generated/markets.tex}
+\bottomrule
+\end{tabular*}
+\notes{Each opportunity concerns one unit. Touch sums the lesser of one and at-price trading. Linked and open describe the full window. Rejections account for any residual. The last four columns sum conditional quantity endpoints. F and U denote favorite and underdog. Transit is 250 ms. Both football listings use a 15-minute lead. Rows overlap.}
+\end{table}
+
+\subsection{Deep queues and short price histories}
+
+On the first football listing, at-price trading occurs for \resTraded{} of \resGames{} underdog bids (Table~\ref{tab:markets}). The \resMatched{} trades match on the exchange clock. Median depth ahead is 1,284,209.06 contracts. Touch assigns \resTouchUnits{} contracts but the gross-removal upper bound is only \resMaxUnits{} contracts. The discrepancy is at least \resExcess{} units per 100 opportunities under the model. A paired 95\% percentile bootstrap of 12 Monday-based weeks gives \resWeekCI{} using 10,000 draws. That interval describes the touch discrepancy, not the value of ordering. Both procedures give identical endpoints for every one of these bids.
+
+Across listings, sides, leads and delays, no endpoint changes in the \resDecisions{} overlapping one-minute football calculations under the full fallback. When both methods instead retain pre-depletion information, two comparisons change. Across all seven lifetimes, only \resChanges{} of \resLinked{} fully linked football paths have any changed endpoint. A blanket claim that message order explains the gap between touch and priority would misstate this result.
+
+\begin{table}[htbp]
+\centering
+\caption{Incremental information across order lifetimes}
+\label{tab:lives}
+\small\setlength{\tabcolsep}{2.7pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Football, both listings} & \multicolumn{5}{c}{Bitcoin, underdog}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-9}
+Seconds & Linked & Change & Retain & Linked & Change & $\ell_E^*$ & $\ell_P^*$ & $u_P^*$\\
+\midrule
+\tablerows{generated/lifetimes.tex}
+\bottomrule
+\end{tabular*}
+\notes{Each football row contains \resDecisions{} comparisons on the same 168 games. Change counts attempts with either endpoint altered by order under the full fallback. Retain gives the same count with prefix retention. Bitcoin uses 92 opportunities at 250 ms transit. Stars denote summed endpoints after keeping valid prefixes. Lifetimes overlap.}
+\end{table}
+
+The Bitcoin underdog row separates three sources of information. Of 92 attempts, six would cross on arrival, six have complete linked histories and 80 deplete. Under the full fallback, ordering changes $[0,85]$ to $[1,83]$. Keeping reliable prefixes raises the totals lower bound from zero to eight. Applying order on the same support adds 24 units to that lower bound. The direct comparison is $[8,85]$ against $[32,83]$. Table~\ref{tab:lives} shows how the difference varies with lifetime on this date.
+
+\subsection{What a worse price would imply}
+
+A later execution below a proposed bid supplies further information only under stronger conditions. Suppose the bid remains eligible and live after depletion, incoming volume does not react, and an ordinary sell instruction must execute first at the better bid. I require a subsequent opposite-initiated print of at least one contract at a strictly worse price for the seller. Every inferior-price trade in the window, including smaller trades, must match a distinct reduction at its own price, side, quantity and millisecond. This check would compel a full unit in 78 depleted underdog windows. The Bitcoin tape lacks a reliable block flag. The eligibility assumption is consequential.
+
+\begin{table}[htbp]
+\centering
+\caption{Bitcoin execution and cash under alternative information assumptions}
+\label{tab:btc}
+\footnotesize\setlength{\tabcolsep}{1.8pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Contract credit} & \multicolumn{2}{c}{Total net cash (\$)}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Evidence & Favorite & Underdog & Favorite & Underdog\\
+\midrule
+\tablerows{generated/bitcoin.tex}
+\bottomrule
+\end{tabular*}
+\notes{Each row concerns 92 attempts on one date, with 250 ms transit and a one-minute lifetime. The inferior-price rows start from the full fallback. The buffered variant drops boundary-tied windows from the extra credit and requires the print to be more than one second from both edges. The last row takes the larger lower quantity on each attempt. The Bitcoin maker fee is set to zero.}
+\end{table}
+
+The underdog cash range includes zero with the pre-depletion evidence alone. Its upper endpoint is $-\$0.989$ under the inferior-price assumption and $-\$0.329$ with the one-second buffer (Table~\ref{tab:btc}). For favorites, buffering changes the sign of the upper endpoint. Neither stress supports a statement about realized returns. I enumerate admissible hundredth-contract quantities separately at each signal and sum the resulting minima and maxima. These are conditional outer ranges for the proposed bids.
+
+\section{Implications and limits}
+\label{sec:end}
+
+A useful record for this problem contains opening size, trade volume, gross removals and final depth. If an analyst can also distinguish messages as they arrive, two running statistics capture the remaining binary implications of the anonymous FIFO model. The first preserves a temporary shortage of space ahead of the tag. The second prevents late cancellations from creating fictitious opportunities to trade. Retaining the second statistic alone is particularly informative for ruling out executions on BX.
+
+How much the extra information is worth depends on the consequence of a false fill and on the plausibility of the priority model. A 56\% reduction in ambiguity sounds large until it is expressed as roughly 15.5 outcomes per 10,000 orders. Counting conflicts as failures or giving each date equal weight can change the preferred procedure. Two post-change PSX dates provide little evidence about the longer run. Five stocks, one earlier Nasdaq day and selected exchange samples cannot identify an average effect across equity markets.
+
+The distinction is consequential for trading studies. In a large persistent queue, receiving the first unit of a trade can be implausible before message order enters the analysis. At a vanishing price, evidence received earlier can survive the loss of the displayed level. The relevant input for a real trading strategy would be an independently recorded submission, exchange acknowledgment, position and fill history, including orders that did not trade. The results here measure the information in a historical reconstruction. They establish neither an executable return nor risk-adjusted alpha.
+
+\appendix
+\section{Attainability and diagnostics}
+\label{app:proof}
+
+\subsection{Feasibility of the anonymous path}
+
+In the model of Section~\ref{sec:setup}, the front block consists of all remaining older shares and the unfilled part of the tag. A partial fill of the tag is possible only after all older shares are gone. If the front block has size $h$, its protected part is consequently $\min(h,S)$. For a marker, set $S=0$. Let $h_0=Q+S$. The smallest attainable stock in this block after an update is
+\begin{equation}
+ h_j=
+ \begin{cases}
+ h_{j-1} & \text{on an addition},\\
+ (h_{j-1}-a_j)_+ & \text{on an execution of }a_j,\\
+ \max\{h_{j-1}-d_j,\min(h_{j-1},S)\} & \text{on a cancellation of }d_j.
+ \end{cases}
+ \label{eq:minstock}
+\end{equation}
+In the last case, cancel older shares first and use the stock behind for any remainder. The update maps are nondecreasing in the previous block size. Starting from the smallest feasible stock maximizes available capacity behind it. As long as $B_j\ge h_j$, this allocation can be carried out. Otherwise no larger predecessor can restore feasibility. Induction proves necessity and sufficiency on nonnegative observed depth paths. A path can violate \eqref{eq:minstock} even when the two numerical tests in \eqref{eq:path} agree. This is why I check compatibility separately.
+
+\subsection{Proof of Proposition 1}
+
+For a no-fill allocation, let $q_j$ be the largest remaining older quantity and $M_j=\max_{0\le i\le j}(C_i-I_i)$. The tag must remain fully displayed. While no fill is necessary, the recursion is
+\begin{equation}
+ q_j=Q-A_j-M_j. \label{eq:maxstock}
+\end{equation}
+Initially $q_0=Q$. An addition increases the stock behind and leaves the maximum ahead unchanged. An execution uses older shares, reducing $q$ by its size if enough remain. A cancellation can be taken from behind first, but no more than $B_j-S$ can remain ahead. Taking the minimum of the old $q$ and $B_j-S$ gives \eqref{eq:maxstock}. The desired allocation exists exactly when this running quantity stays nonnegative. Since $A_j+M_j$ never decreases, a terminal check suffices. If the inequality fails, every compatible allocation must have executed the tag. The same recursion with $S=0$ describes avoiding execution of a successor to a marker.
+
+For the other extreme, apply \eqref{eq:minstock}. Until the first tagged execution, the smallest amount of older quantity still ahead is $(Q-R_j)_+$. Under this allocation an execution first reaches beyond the older quantity exactly when gross removals at that execution exceed $Q$. Since $R_j$ is nondecreasing, the last execution suffices. This proves both endpoints in \eqref{eq:path}. Substituting $B_T=Q+S+I_T-R_T$ in \eqref{eq:terminal} proves \eqref{eq:peak} and the corresponding upper condition. \hfill$\square$
+
+\subsection{Attaining the aggregate bounds}
+
+For any compatible set of totals, $C_T\le Q+I_T$ because a cancellation cannot remove a protected share. Place the additions first. Cancel behind the tag first and take any remainder out of the older stock. A final wave of trading can avoid the tag exactly when $A\le Q$ and $B_T\ge S$. Alternatively cancel older shares first and then use the stock behind. Trading reaches the tag exactly when $A>0$ and $R>Q$. The constructed histories use the same totals and final size. This establishes sharpness for the information retained by the two anonymous models. Exchange-specific restrictions on individual messages could shrink the feasible sets.
+
+\subsection{Fractional quantities and repeated matches}
+
+For a marker, the smallest amount executed against later arrivals before the unit cap is $(A+M-Q)_+$. To verify this, note that the greatest surviving older quantity is $(Q-A_j-M_j)_+$ until it reaches zero. Once it reaches zero, all subsequent executions go to later arrivals. Nonnegative depth implies $C_j-I_j\le Q-A_j$. Hence after $A_j+M_j$ first reaches $Q$, new cancellations cannot raise the running maximum. The largest displacement is
+\begin{equation}
+ \sum_{j\,:\,a_j>0}\left(a_j-(Q-R_{j-1})_+\right)_+ .
+ \label{eq:upperq}
+\end{equation}
+Each term is the residual trade under the smallest attainable older stock. It is bounded in total by both trading and gross removals beyond $Q$, as required by \eqref{eq:units}. For duplicate matches of the same size, moving a trade label earlier can only lower $C_j-I_j$ between the two candidate reductions. Moving it later can only increase its contribution in \eqref{eq:upperq}. Repeated exchanges give the extremal assignments used in the replay. They address ambiguity within identical keys. They cannot resolve a missing or incorrectly matched feed.
+
+\section{Market reconstruction and matched dates}
+\label{app:replay}
+
+\subsection{Equity messages}
+
+The native reader uses the stock directory and length-framed ITCH 5.0 messages \citework{itch}{(Nasdaq, BX and PSX specifications)}. Adds create a resting order, executions debit its displayed quantity, and partial cancellations or deletions remove quantity without a fill. A replaced reference is retired before the new reference starts. Hidden prints and crosses cannot give visible credit. Session markers, stock actions and the availability of the tenth price are checked. The reader fails on an unknown reference, an overdrawn balance, duplicate active references, a broken match involving a selected execution, or an inconsistent closing inventory. The replication files give an input digest per archive and separate audit counts by stock.
+
+The 2012 benchmark contains 2,110,860 aligned message and book rows. I compare the reconstructed depth at every used change with the corresponding price in the displayed ladder and check terminal accounting against the last observable book. The native BX and PSX ladders are reconstructed from the same reference stream. Their consistency tests are internal accounting checks. The raw files do not supply an independent second book for those venues.
+
+\begin{table}[htbp]
+\centering
+\caption{Date-level counts behind the priority comparison}
+\label{tab:dates}
+\small\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Tags} & \multicolumn{2}{c}{Failures} & \multicolumn{3}{c}{Per 10,000 tags}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
+Date & BX & PSX & BX & PSX & BX & PSX & Gap\\
+\midrule
+\tablerows{generated/venue_dates.tex}
+\bottomrule
+\end{tabular*}
+\notes{The final two dates follow November 1, 2019. A failure is an ordered-rule error or conflict. The final column subtracts the BX rate from the PSX rate before rounding.}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Order references and the source of classification failures}
+\label{tab:witness}
+\small\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{2}{c}{Reference check} & \multicolumn{2}{c}{Terminal} & \multicolumn{2}{c}{Ordered}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+Period & Venue & Hits & Older & Later & Open & Errors & Open & Errors\\
+\midrule
+\tablerows{generated/witness.tex}
+\bottomrule
+\end{tabular*}
+\notes{Older counts first executions of a tag with earlier visible size still present. Later counts tags passed by at least one later execution before their own first fill or observation end. The groups may overlap. The last four columns apply each rule to all orders. Open includes conflicts.}
+\end{table}
+
+Tables~\ref{tab:dates} and~\ref{tab:witness} allow inspection of the daily comparison and the changing incidence of priority exceptions. The order-reference checks are deliberately broader than definite classification errors. For example, a later arrival can trade before a still-exposed tag and the tag can subsequently trade as well. An affirmative first-fill classification can then be correct for the wrong reason.
+
+\subsection{Exchange clocks and cross-horizon checks}
+
+In football, changing from the decision book to the arrival book changes quantity ahead in 32 of the 168 reference underdog windows. Requiring the same receipt-time window for reductions instead of using their exchange time links 10,395 of 10,396 prints. On Bitcoin the corresponding comparison is 6,142 of 6,144. Physical record order is retained within a millisecond. Because some timestamps are tied, the one-second buffer in Table~\ref{tab:btc} is informative even when the total matched count is high.
+
+The final Bitcoin replay retains book updates in the exchange-time interval regardless of when the recorder received them. Only on-time receipts determine the signal and bid. An earlier implementation read receipts for 245 seconds, checked a 244-second buffer and marked the entire contract unresolved if a visible update for the four-minute window fell just outside that buffer. This also discarded usable earlier evidence. I found 2,443 relevant updates after 244 seconds across two contracts. On the underdog side at one minute, the earlier procedure gave $[31,83]$ and a buffered inferior-price cash upper endpoint of \$0.181. Admitting late records for reconstruction alone restores one forced unit and lowers that cash endpoint by \$0.510. The full and earlier versions are separately reproducible. Neither the signal nor admission changes.
+
+A separate consistency check uses the seven scheduled lifetimes jointly. If an order has the same start and unchanged priority, cumulative credit cannot fall as it is left in the market for longer. For each attempt take the running maximum of full-fallback lower endpoints and the reverse running minimum of upper endpoints. At 60 seconds the Bitcoin underdog interval becomes $[6,83]$ under this restriction. This is weaker than using all changes up to the last reliable prefix. The two procedures answer different questions and are reported separately.
+
+
+\section{Why the price of a resting order mattered}
+\label{app:origin}
+
+\subsection{Favorite and underdog screens}
+
+The initial question was whether buying the cheaper or more expensive side of a Kalshi contract appeared profitable. The snapshot assembled December 19, 2026 contains 27 series \citework{exchange}{(Kalshi, 2026a)}. Sports and temperature samples start no earlier than July 1, 2025, and cryptocurrency and equity-index samples no earlier than October 22, 2026. All stop on December 17, 2026. Primary clocks are 30 minutes before the archived start for sports, five minutes after opening for cryptocurrency, 10 a.m.\ local time for temperature and 1 p.m.\ New York time for equity indices. There are \resLedger{} paired observations across clocks and \resPrimary{} at the primary clocks.
+
+Use a positive uncrossed book with both quotes strictly inside the unit interval. I drop ties, select sides from the midpoint and retain those labels through a one-minute delay. I price both sides separately at the next ask and hold to recorded settlement. The original sports universe uses the alphabetically first listing for a game with complementary binary settlements. Other listings can share a common event. The returns in Table~\ref{tab:returns} are sums of net cash divided by sums of purchase debits. They exclude financing, capital constraints and price impact.
+
+\begin{table}[htbp]
+\centering
+\caption{Price assumptions and historical returns by family}
+\label{tab:returns}
+\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{2}{c}{Ask, no fee} & \multicolumn{2}{c}{Ask, fees} & \multicolumn{2}{c}{Bid, no fee}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+Family & Eligible & Paired & F & U & F & U & F & U\\
 \midrule
 \tablerows{generated/returns.tex}
 \bottomrule
 \end{tabular*}
-\notes{F and U are the favorite and underdog on one listing, evaluated in separate portfolios. Returns divide total net cash by all-in purchase spend. Free U removes the fee at the unchanged ask. U net is average net per contract. These are quoted-price scenarios, with the inclusion rules in Appendix~\ref{app:history}.}
+\notes{Returns are percentages of scenario spend. F and U denote the favorite and underdog at decision. The quotes are price scenarios. The last two columns assign every opportunity its bid without fees or queue risk. They do not represent an executable posting strategy.}
 \end{table}
 
-In sports, realized underdog frequency exceeds its average midpoint by \resGap{} percentage points, with a weekly interval of \resGapCI. Yet only \$19.38 remains at the ask before fees. A selected group of \resNba{} NBA games contributes \$21.52. The other 21,874 games lose \$2.14 before fees. Removing this subgroup is an influence diagnostic chosen after examining outcomes. It highlights how little of the apparent gross gain comes from the other games.
+Both directions lose at the ask after modeled charges in every pooled family. In sports the win frequency of the cheaper side exceeds its mean decision midpoint by \resGap{} percentage points. The paired 95\% interval from 10,000 resamples of 77 UTC Monday weeks is \resGapCI. Yet only \$19.38 remains before fees at the ask. The weekly interval for the per-contract gross amount spans zero. Of 2,355 missing entries after a known signal, 674 underdogs win. Allowing an all-in cost between zero and one dollar for those purchases changes the full-signal net range to $[-2{,}029.882,325.118]$ dollars. Missing decision prices leave another 9,799 assignments unknown. As in \citework{manski}{Manski (1989)}, the location of selection determines which outcomes can be bounded.
 
-Table~\ref{tab:return} shows that both sides lose after modeled charges in every pooled family. Even the ranking depends on the unit of account. For underdog win frequency $y$ and mean costs $u$ and $f$, the underdog earns more cash per contract when $y>(1+u-f)/2$, earns a higher return on spend when $y>u/(u+f)$ and breaks even when $y=u$. The observed 32.96\% lies above the first cutoff of 32.18\%, just below the second of 32.98\%, and below the break-even value of 34.54\%.
+The one-unit modeled taker charge at price $p$ is $0.07\,m p(1-p)$ with multiplier $m$. Where a maker charge applies, I use $0.0175$ in place of $0.07$. I round the combined debit upward to a cent before July 7, 2026 and to \$0.0001 thereafter under the direct-member convention \citework{fees}{(Kalshi, 2026b)}. I use the archived baseball discount and applicable recorded overrides, and report the uniform-rate stress separately in the repository. The football replay models a fee-bearing maker. The October Bitcoin calculation sets the maker charge to zero. A marketable limit can pay a taker fee. These schedules and one-debit approximations cannot reconstruct historical account receipts.
 
-The cheaper side loses \resCashGap{} cents less per contract. Its return difference is \resRetGap{} percentage points, with paired interval \resRetCI. Applying direct-member rounding throughout changes the return difference to $+0.28$ points. Whole-cent rounding throughout gives $-0.27$. Both sides still lose in each case. The algebra is an accounting identity, not evidence of a preference for lottery payoffs or a behavioral bias \citework{snow}{(Snowberg and Wolfers, 2010)}.
+\subsection{Selection and a separate future protocol}
 
-\section{Conclusion}
-
-The presence of a trade at a price can be a poor measure of access to that price. In the NFL reference sample, the displayed queue is large enough that one minute of at-price trading is consistent with very little credit for a new bid. In Bitcoin, rapid depletion often eliminates that precision. Matching on the exchange clock resolves discrepancies that a comparison of total quantities misses.
-
-In the Nasdaq check, preserving message order reduces ambiguity while increasing the number of definitive mistakes. These exceptions, together with the short histories, argue for reporting both the width of an execution range and its record against observable orders. A narrower interval alone is insufficient evidence of a better model.
-
-The analysis concerns allocation and measurement. It does not identify market impact, the response of competing traders, realized Kalshi fills, funding costs or risk-adjusted alpha. A decisive extension would combine order acknowledgments and partial fills with independently timestamped books across additional trading dates. The historical sports screen motivates that exercise. It provides no validated trading rule. Appendices~\ref{app:tape} and~\ref{app:future} describe the earlier tape experiment and a separate plan for future evaluation.
-
-\clearpage
-\appendix
-\linespread{1.00}\selectfont
-\section{Historical opportunity sample}
-\label{app:history}
-
-\subsection{Clocks and selection}
-
-The main historical snapshot was assembled on December 19, 2026 \citework{exchange}{(Kalshi, 2026a)}. Sports and daily temperature observations begin no earlier than July 1, 2025. Cryptocurrency and index observations begin October 22, 2026. All samples end December 17, 2026, inclusive. Across all clocks there are \resLedger{} paired observations, including \resPrimary{} at the primary clocks.
-
-For sports, use the alphabetically first listing of two mutually exclusive teams or players. Require complementary binary payouts in the original sample. The primary decision is 30 minutes before the archived start rounded down to a minute. Separate checks use five minutes before and 45 minutes after. The latter does not establish the state of play. In cryptocurrency the clocks are minutes five and ten after open. For city temperatures use 10 a.m.\ local time. For index ranges and thresholds on the 4 p.m.\ close use 1 p.m.\ New York time.
-
-The quote must satisfy $0<b<a<1$ at both the decision and the next-minute entry. Ties at the first midpoint are excluded. Both directions keep the original side assignment through entry, including any changes in the favorite. The price scenario assumes capacity at the ask and holds to official settlement. Contract siblings can share outcomes. In indices there are 3,956 paired contracts on 154 events and 39 dates. Of these contracts, \resQuiet{} show zero trading volume in both sampled minutes. Zero volume alone cannot establish whether a displayed quote was executable.
-
-Every matched sports milestone has a last-update field later than the decision. An update can concern another field. Of 2,411 baseball games with a four-digit time in the ticker, 56 disagree with the archived milestone when the code is read as New York time. In \resCommonMLB{} cases the decision falls at or after the encoded time. Postponements could account for this. Restricting attention to the 2,355 matches gives favorite and underdog returns of $-3.47$\% and $-4.83$\%.
-
-\subsection{Exclusions and an independent observation of prices}
-
-Reconstructing the sports roster before applying the payout screen leaves 218 open, distinct fixtures outside the original complementary binary sample. There are 216 fractional settlements and two pairs with both team listings settling NO. Another historical quote collection adds one game with a 50-cent payout. It also matches all four prices on 1,797 overlapping games. For each outstanding unpriced listing with YES settlement $v$, a one-unit profit with cost in $[0,1]$ is bounded in absolute value by $\max(v,1-v)$. The sum of these bounds over 217 cases is \$148.86. Even the most favorable completion leaves underdogs down \$199.92, holding other exclusions fixed.
-
-If the decision side is known but its entry price is missing, write $P$ for paired profit, $H$ for the number of missing entries and $W$ for their winners. Profit over all known signals lies in $[P+W-H,P+W]$, allowing idle zeros. Among 2,355 missing sports entries, 674 underdogs win. The bounds include zero. Entry at all missing quotes would require a mean cost of at most 13.81 cents to eliminate the observed loss. Another 9,799 eligible sports contracts have absent or invalid decision books. Their side is unknown. The exercise illustrates how the point of selection limits identification \citework{manski}{(Manski, 1989)}.
-
-\begin{table}[htbp]
-\centering\small
-\caption{Reinstating missing minute observations using a separate depth record}
-\label{tab:missing}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
-\toprule
-Sample & Games & Dates & Gap (pp) & F return (\%) & U return (\%)\\
-\midrule
-\tablerows{generated/selection.tex}
-\bottomrule
-\end{tabular*}
-\notes{The one-second record covers four basketball and hockey series in March and April 2026. All rows use its own books at the primary sports decision and one minute later. Gap denotes realized underdog frequency less the decision midpoint. Dates can overlap.}
-\end{table}
-
-Table~\ref{tab:missing} uses an archived sports sample \citework{archive}{(michael3vili, 2026)}. All 198 matched cases agree on the four prices. Restoring 27 omitted games shifts the mean discrepancy by \resShift{} percentage points. A paired bootstrap over UTC fixture dates yields \resShiftCI. A second method subtracts matched from full date-level influence contributions, scales their squared sum by $21/20$, and uses a $t_{20}$ critical value. Its interval is \resRobustCI{} with $p=0.058$. Four of 21 date omissions turn the full gap positive. Only two of four leave-one-league-out samples preserve the reversal. Fifteen omitted games are women's college basketball, nine hockey and three men's college basketball. None is an NBA game. The sign change is a local example, and its precision depends on the method.
-
-\subsection{Accounts, search and tail behavior}
-
-For price $p$ in dollars and multiplier $M$, the modeled one-unit taker charge before rounding is $0.07 M p(1-p)$. The maker formula uses 0.0175 instead of 0.07 where applicable. I round combined debit upward to cents before July 7, 2026 and to \$0.0001 thereafter under a direct-member convention \citework{fees}{(Kalshi, 2026b)}. The primary NFL scenarios assume a fee-bearing maker and the Bitcoin scenarios assume zero maker fees. For fractional quantities the calculation uses one order-level debit and rounds payout down to account precision. Exact historical receipts, any split-fill adjustments, and the effective history of every event override are unavailable.
-
-The baseball series discount is modeled before game time from August 7 to December 14, 2026, with recorded overrides applied after the archived start. At a uniform multiplier of one, both baseball portfolios still lose. Requiring the later ask to satisfy the earlier bid as a cap accepts 243 of 22,111 sports underdog purchases. The accepted orders lose \$9.91 after taker charges. A limit on a marketable purchase can still incur a fee.
-
-The original split assigns roughly 50\%, 20\% and 30\% of ordered eligible dates within each series to three periods. Earlier events settling at or after the next period's first decision are purged from the split. They remain in full-sample descriptions. When series are pooled, 2,785 of 6,722 late sports observations precede another series' last earlier settlement. Using one retrospective cutoff at October 22, 2026 UTC instead gives 3,409 later sports pairs. Their favorite and underdog returns are $-3.08$\% and $-5.42$\%. The later midpoint discrepancy of 0.31 points has a weekly interval spanning zero.
-
-The historical profit search varies clock, direction, series or family, five- and ten-point probability bands, a positive-volume and tight-spread screen, and the closest-to-even bracket where relevant. For each late sample with $G$ calendar blocks, profit sums $P_b$, counts $n_b$ and total count $N$, use
+The exploratory search varied timing, series, direction, price bands and activity. A chronological split within each series uses approximately 50\%, 20\% and 30\% of eligible dates, purging earlier events settling at or beyond the next period's first decision. The periods differ across series. The last subsamples have been inspected and are not an untouched market-wide holdout. For block profit $P_b$, count $n_b$, total count $N$, and $G$ occupied calendar blocks, the original test uses
 \[
  \hat\mu=\frac{\sum_b P_b}{N},\qquad
- \widehat{\mathrm{se}}=\frac{1}{N}\sqrt{\frac{G}{G-1}\sum_b(P_b-n_b\hat\mu)^2}.
+ \widehat{\mathrm{se}}=\frac{1}{N}
+ \sqrt{\frac{G}{G-1}\sum_b(P_b-n_b\hat\mu)^2}.
 \]
-The original one-sided test uses $t_{G-1}$ and Monday weeks for spans of at least 56 days, dates otherwise. Sparse or degenerate cases receive $p=1$. The 340 conservative defaults remain in the family of \resTests{} comparisons. The minimum raw $p$ is \resMinP, above $0.05/1970$. Every Holm-adjusted value equals one \citework{holm}{(Holm, 1979)}. Neither the search nor the subsequent checks warrant a discovery claim \citework{white}{(White, 2000)}.
+The upper tail is evaluated against $t_{G-1}$ using weeks for spans of 56 days or more and dates otherwise. Sparse or degenerate cases receive $p=1$. All \resTests{} p-values equal one after the step-down correction of \citework{holm}{Holm (1979)}. A selected National Basketball Association (NBA) band with underdog midpoint strictly between 45 and 50 cents returned \resLateReturn\% on \resLate{} late purchases with raw $p=\resLateP$ and adjusted $p=1$. I draw no discovery inference from this search \citework{white}{(White, 2000)}.
 
-The selected NBA midpoints lie strictly between 45 and 50 cents. The full \resNba{} games return \resNbaReturn\%. Only the final \resLate{} enter the late test, with return \resLateReturn\% and raw $p=\resLateP$. The lower weekly percentile endpoint is positive, but one alignment of two-week blocks gives a negative endpoint. A separate purchase price check finds qualifying same-side trades in 155 games. The other 82 account for 54.1\% of total profit.
+An internal NBA protocol in the repository is separate from the equity tests. Version 2 replaces a procedure vulnerable to sparse entries and records the information and activity requirements for one fixed-end evaluation. The program jointly checks decision and entry receipts, including sequence consistency and any change of source. It rejects an entry that is demonstrably older than the decision. The independent-week assumption for its evidence statistic requires substantive support. There are no prospective findings. Without authorized contemporaneous coverage from the start the protocol is inconclusive.
 
-In a separate retrospective set of ten two-sided sports calibration tests, only the lowest band survives the original weekly adjustment. There are 16 wins against 28.12 implied winners on 930 underdogs priced at most five cents. The adjusted $p$ is 0.0152 using Monday weeks, ranges from 0.0081 to 0.1298 across seven starts, and is 0.0777 or 0.0262 using the two fortnight alignments.
+\subsection{The earlier resting-price exercise}
 
-I fixed the observed dates and midpoints and simulated 500,000 independent Bernoulli samples with the quoted probabilities. At the nominal 0.5\% first-step threshold the lowest band's test rejects in \resRareRejection\% of samples. The exact independent Poisson-binomial lower tail is 0.00867. These checks diagnose rare outcomes under one conditional null. They do not estimate the real market's dependence or the family-wide error rate. I treat the discrepancy as descriptive.
-
-\clearpage
-\section{Trade-tape comparisons without full priority}
-\label{app:tape}
-
-The original resting-order exercise uses opposite-initiated non-block trades of at least one whole unit. A transaction strictly below the bid in selected-side prices counts as a crossing. A same-price transaction without a crossing counts as a touch. Table~\ref{tab:tape} assigns one unit at the bid for each crossing. This sensitivity conditions on hypothetical admission, continuing priority, and unchanged flow. It cannot establish what would have executed.
+The initial limit-order scenarios use opposite-initiated, non-block executions of at least one contract. A transaction strictly below the bid in the proposed side's units is a crossing. A same-price trade without a crossing is a touch. Table~\ref{tab:tape} credits one unit to crossings and none to touches, assuming admission and ordinary price priority. This is a price and selection sensitivity. It does not reconstruct the queue.
 
 \begin{table}[htbp]
-\centering\footnotesize
-\caption{Conditional cash if each qualifying crossing receives one unit}
+\centering
+\caption{Earlier trade-tape scenarios with and without maker fees}
 \label{tab:tape}
+\small\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
 \toprule
 Cohort & Side & Signals & Reject & Touch & Cross & Net (\$) & Free (\$)\\
@@ -454,119 +584,60 @@ Cohort & Side & Signals & Reject & Touch & Cross & Net (\$) & Free (\$)\\
 \tablerows{generated/tape.tex}
 \bottomrule
 \end{tabular*}
-\notes{Free removes charges at exactly the same crossings. The original sports snapshot cases use fee-bearing NBA, NHL and men's college basketball orders, and zero maker charges for women's college basketball. The Bitcoin tape is a separate rotating sample of 201 contracts on 17 dates. It excludes the October 25 depth exercise.}
+\notes{Free waives the modeled maker fee on the same hypothetical fills. Net and free are total dollars. F and U refer to the initial favorite and underdog. Signals outside the reject, touch and cross columns have no qualifying trade. The 201 Bitcoin windows on 17 dates exclude the October 25 depth exercise. The filtered comparison uses a price proxy for admission.}
 \end{table}
 
-The sports snapshots use the decision bid with an admission check one second later and prints in seconds $[2,60)$ after the decision. The NBA subset uses the bid one minute after decision, synchronous admission, and prints in $[1,60)$ after entry. The rotating Bitcoin tape uses seconds $[2,12)$ after minute six. Restricting it to 186 windows with first-second opposite-direction prints leaves 130 favorite crossings. An indicative arrival check using those prices reduces that number to 77. The book on arrival remains unobserved.
+The sports snapshot exercise \citework{archive}{(michael3vili, 2026)} uses the decision bid with an admission check one second later and qualifying trades in seconds $[2,60)$. The selected NBA subset uses the bid one minute after the signal and prints in $[1,60)$ after that entry. Its six underdog crossings yield \$0.1712 before removing the modeled charge and \$0.22 after removing it. The rotating Bitcoin sample uses seconds $[2,12)$ after minute six. The filtered variant uses the first second of prints to approximate a book. It changes both support and admission. No unconditional limit-order profit can be inferred from these comparisons.
 
-For the NBA underdogs six crossings earn \$0.1712 in total. Waiving the maker charge raises this to \$0.22. To illustrate selection, hold all crossing credits fixed at profit $B$. If exactly $h$ of $m$ touch-only orders execute, sort the one-unit hypothetical net amounts as $x_{(1)}\leq\cdots\leq x_{(m)}$. Selecting the $h$ smallest or largest values gives the extreme totals
-\[
- B+\sum_{j=1}^{h}x_{(j)}
- \quad\text{and}\quad
- B+\sum_{j=m-h+1}^{m}x_{(j)} .
-\]
-For 76 of 152 NBA touches the endpoints are $-\$29.22$ and \$40.25. Fixing the fill rate alone leaves substantial uncertainty about cash.
+\section{Replication and disclosure}
+\label{app:access}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{figures/frontier.pdf}
-\caption{Net dollars under selected execution at the bid. All crossings retain one unit of credit. Solid and hollow markers give the worst and best allocation of a fixed number of touches. Deciles round to the nearest whole count. The vertical axes differ.}
-\label{fig:frontier}
-\end{figure}
+The equity study runs from exchange and LOBSTER samples without Kalshi records. The full replay requires separately authorized archives. Source histories, order references and individual transactions are excluded. Referee access and distribution permissions remain unresolved.
 
-Figure~\ref{fig:frontier} holds the identity of the crossing group fixed. The ranges are allocation exercises on historical payouts. They are unrelated to confidence intervals or to a promise that any crossing could be captured.
-
-\section{A prospective test with infrequent purchases}
-\label{app:future}
-
-The NBA idea has no prospective observations in this paper. An internal plan dated December 19, 2026 proposed a single evaluation of games with originally scheduled starts from December 21, 2026 through June 30, 2029 UTC. Its first version is preserved for audit. The following counterexample led to an amendment before the start of that window.
-
-Take 210 synthetic triggers over 30 weeks with 207 idle decisions and three one-unit purchases in different weeks. The cost per purchase is \$0.4975. Three wins yield a nominal one-sided clustered $p=0.04154$ and positive cash after an additional cent per purchase. All other win patterns fail. At a break-even win probability of 0.4975 and independent purchases, that procedure rejects with probability $0.4975^3=0.12313$. Idle zeros belong in the per-trigger estimand but do not establish that enough informative weeks exist.
-
-The amended plan requires at least 95\% decision coverage, 200 purchases, 30 funded weeks, an effective count $(\sum_b n_b)^2/\sum_b n_b^2$ of at least 30 funded weeks, and no week above 10\% of purchases. Here $n_b$ counts purchases. Idle triggers contribute zero. The roster must be reconciled independently, with one fixture per event, two validated team contracts and contemporaneous evidence of the original schedule, depth and terms. Missing provenance or incomplete initial coverage precludes a confirmatory result.
-
-Condition on the outcome-free design. Let $X_b$ be weekly net dollars, and let $D>0$ be the largest weekly sum of entry debits. For $f\in\{0.10,0.25,0.50,0.75,1\}$ form
-\[
- E_f=\prod_b(1+fX_b/D),\qquad E=\tfrac15\sum_f E_f .
-\]
-Assume conditional independence across weeks and $\sum_b \mathbb E[X_b\mid\mathrm{design}]\leq0$ under the null. Each factor is nonnegative. The arithmetic--geometric mean inequality bounds the product of the conditional mean factors by one. Thus $\mathbb E[E\mid\mathrm{design}]\leq1$. Markov's inequality controls the probability of $E>20$ at 5\% \citework{vovk}{(Vovk and Wang, 2021)}. The single final evaluation also requires positive profit after one extra cent per purchase. Conditional independence is a strong assumption. A later price path that reveals information about earlier outcomes can invalidate the design conditioning.
+The principal BX design is recorded at revision \fn{f9c3b34} and the matched-venue follow-up at \fn{bbdeb1c}. Table~\ref{tab:access} maps inputs to checks.
 
 \begin{table}[htbp]
-\centering\footnotesize
-\caption{Synthetic pass rates of the amended procedure, percent}
-\label{tab:power}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrlrrrr@{}}
+\centering
+\caption{Replication routes}
+\label{tab:access}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
 \toprule
- & & &\multicolumn{4}{c}{Expected cents per entry}\\
-\cmidrule(l){4-7}
-Weeks & Entries & Outcomes & 0 & 1 & 5 & 10\\
+Local input & Command & Scope\\
 \midrule
-\tablerows{generated/power.tex}
+Released aggregates & \fn{make check} & Totals, costs and consistency\\
+Aggregates and tests & \fn{make verify} & Tests and bootstrap calculations\\
+Equity samples & \fn{make equities} & All equity comparisons\\
+All original inputs & \fn{make reproduce} & Entire archived analysis\\
+Aggregates and TeX & \fn{make paper} & Vector figures, tables and PDF\\
 \bottomrule
 \end{tabular*}
-\notes{40,000 draws per cell. Simulated cost is \$0.4975 and the win probability equals cost plus the indicated dollar gain. Entries are equally distributed across independent weeks. The common case assigns one binary outcome to every entry in a week. No historical results enter the simulation.}
+\notes{The replication guide lists dependencies and local paths. An exact replay compares economic records, archive receipts and every output table. No command collects market data.}
 \end{table}
 
-Table~\ref{tab:power} illustrates the power cost of the safeguard. Even 500 independent purchases produce a pass in only about 28\% of simulations with a five-cent advantage. The procedure can miss economically meaningful gains. A negative test cannot establish their absence. This plan is internal, has no external registration and is not running a collection.
+The author proposed the question. OpenAI Codex assisted with the literature search, design, data processing, code, numerical checks, internal review, drafting and typesetting. The paper has not undergone independent peer review.
 
 \clearpage
-\section{Original returns by series}
-\label{app:series}
-\begin{table}[!ht]
-\centering\footnotesize
-\renewcommand{\arraystretch}{1.15}
-\caption{Return on cumulative all-in spend at each primary clock, percent}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
-\toprule
-&\multicolumn{3}{c}{Full sample}&\multicolumn{3}{c}{Late dates by series}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-7}
-Series & Pairs & Favorite & Underdog & Pairs & Favorite & Underdog\\
-\midrule
-\tablerows{generated/series.tex}
-\bottomrule
-\end{tabular*}
-\notes{The unconditional underdog rule loses in every series. Austin temperature favorites earn \$1.64 under the main rounding convention and lose \$0.74 with whole-cent rounding throughout. These are descriptions of historical quote pairs. Series on the same event can have overlapping risk.}
-\end{table}
-
-\clearpage
-\section{Replication, access and disclosure}
-\label{app:rep}
-
-The companion package includes code, aggregate evidence, numerical checks and a synthetic demonstration of queue allocation. Three constructed examples show why the same aggregate totals can give different upper endpoints and why an exhausted level can require the entire interval. Additional tests enumerate small integer queues, admissible cancellation positions and indistinguishable execution labels. A separate implementation compares the first-share formula with event-by-event recursion.
-
-The historical analysis rebuilds both football listings from daily files, checks closing snapshots, constructs each submitted price from the recorder clock and matches executions to changes on the venue clock. The Bitcoin analysis normalizes the archive's sub-microsecond representation noise to the nearest exchange millisecond and keeps the recorder time for pricing. The external order-level benchmark can be run separately using the five ten-level public LOBSTER demonstration files. No order identifiers are published.
-
-The paired return analysis independently checks prices, settlement fields and fee arithmetic on all \resLedger{} paired contract-times. Calendar aggregates support re-estimation of key intervals and the original test-score calculations. One verification mode compares normalized economic ledgers and estimates. A second also requires exact source receipts and aggregate file bytes. The former separates changes in collection metadata from changes in economic observations. Neither check can recover unrecorded demand or an unavailable historical schedule.
-
-The manuscript is a private working paper for author review. Source capabilities and access requirements are documented in the package. The full historical replay requires authorized access to the relevant archives. Research and public-disclosure permissions remain pending. Raw histories and private ledgers are excluded. No trade was sent in this research.
-
-The author proposed the research question. OpenAI Codex assisted with research design, implementation, numerical analysis, internal review, writing and typesetting. The manuscript has not undergone independent peer review.
-
-\clearpage
-\phantomsection
-\addcontentsline{toc}{section}{References}
 \section*{References}
+\addcontentsline{toc}{section}{References}
 \begingroup
 \small
-\linespread{0.95}\selectfont
-\setlength{\parskip}{0.29em}\raggedright
-\reference{becker}{Becker, Jonathan. 2026. “The Microstructure of Wealth Transfer in Prediction Markets.” \emph{SSRN working paper}, January 18. \linkdoi{10.2139/ssrn.7217640}.}
+\setlength{\parskip}{0.34em}\raggedright
 \reference{burgi}{Bürgi, Constantin, Wanying Deng, and Karl Whelan. 2026. “Makers and Takers: The Economics of the Kalshi Prediction Market.” \emph{CESifo Working Paper} 12122. \linkdoi{10.65864/s9kc4p0b7t}.}
 \reference{cameron}{Cameron, A. Colin, and Douglas L. Miller. 2015. “A Practitioner's Guide to Cluster-Robust Inference.” \emph{Journal of Human Resources} 50(2), 317--372. \linkdoi{10.3368/jhr.50.2.317}.}
+\reference{chakrabarty}{Chakrabarty, Bidisha, Zhaohui Han, Konstantin Tyurin, and Xiaoyong Zheng. 2006. \href{https://econpapers.repec.org/paper/inucaeprp/2006015.htm}{“A Competing Risk Analysis of Executions and Cancellations in a Limit Order Market.”} Indiana University, CAEPR Working Paper 2006-015.}
+\reference{chow}{Chow, C. K. 1970. “On Optimum Recognition Error and Reject Tradeoff.” \emph{IEEE Transactions on Information Theory} 16(1), 41--46. \linkdoi{10.1109/TIT.1970.1054406}.}
 \reference{danait}{Danait, Riya, Yuliana Zamora, and Ioana Boier. 2026. “Same Book, Different Fills: Partial Identification of FIFO Execution from Aggregate Order Books.” \emph{arXiv} 2609.13597, version 3, October 17. \href{https://arxiv.org/abs/2609.13597}{arXiv.org/abs/2609.13597}.}
 \reference{foucault}{Foucault, Thierry. 1999. “Order Flow Composition and Trading Costs in a Dynamic Limit Order Market.” \emph{Journal of Financial Markets} 2(2), 99--134. \linkdoi{10.1016/S1386-4181(98)00012-3}.}
 \reference{holm}{Holm, Sture. 1979. “A Simple Sequentially Rejective Multiple Test Procedure.” \emph{Scandinavian Journal of Statistics} 6(2), 65--70. \href{https://www.jstor.org/stable/4615733}{JSTOR 4615733}.}
+\reference{jurich}{Jurich, Stephen N. 2020. “Size Precedence and Share Volume: The Case of the PSX Exchange.” \emph{Journal of Financial Management, Markets and Institutions} 8(2), 2050004. \linkdoi{10.1142/S2282717X20500048}.}
 \reference{lo}{Lo, Andrew W., A. Craig MacKinlay, and June Zhang. 2002. “Econometric Models of Limit-Order Executions.” \emph{Journal of Financial Economics} 65(1), 31--71. \linkdoi{10.1016/S0304-405X(02)00134-4}.}
 \reference{manski}{Manski, Charles F. 1989. “Anatomy of the Selection Problem.” \emph{Journal of Human Resources} 24(3), 343--360. \linkdoi{10.2307/145818}.}
 \reference{moallemi}{Moallemi, Ciamac C., and Kai Yuan. 2017. \href{https://moallemi.com/ciamac/papers/queue-value-2016.pdf}{“A Model for Queue Position Valuation in a Limit Order Book.”} Working paper, June revision.}
-\reference{moshrefi}{Moshrefi, Niusha. 2026. “Prices, Probabilities, and Parlays: Systematic Bias in Sports Prediction Markets.” \emph{arXiv} 2607.14430, July 15. \linkdoi{10.48550/arXiv.2607.14430}.}
-\reference{shah}{Shah, Darsh. 2026. “Why the Last Trade Is the Wrong Price: Measuring Favorite-Longshot Bias on Kalshi.” \emph{SSRN working paper}, October 14. \linkdoi{10.2139/ssrn.7658058}.}
-\reference{snow}{Snowberg, Erik, and Justin Wolfers. 2010. “Explaining the Favorite--Long Shot Bias: Is It Risk-Love or Misperceptions?” \emph{Journal of Political Economy} 118(4), 723--746. \linkdoi{10.1086/655844}.}
-\reference{vovk}{Vovk, Vladimir, and Ruodu Wang. 2021. “E-values: Calibration, Combination, and Applications.” \emph{Annals of Statistics} 49(3), 1736--1754. \linkdoi{10.1214/20-AOS2020}.}
 \reference{white}{White, Halbert. 2000. “A Reality Check for Data Snooping.” \emph{Econometrica} 68(5), 1097--1126. \linkdoi{10.1111/1468-0262.00152}.}
 
-\clearpage
-\section*{Market data and technical sources}
+\clearpage\section*{Market data and institutional sources}
+\addcontentsline{toc}{section}{Market data and institutional sources}
 \reference{kac}{KacData. 2026. \href{https://kacdata.com/docs/schemas/l2}{Level 2 order book schema}. Historical Kalshi snapshots and signed delta files. Football sample, September--November 2026.}
 \reference{exchange}{Kalshi. 2026a. \href{https://docs.kalshi.com/getting_started/historical_data}{Historical data and cutoff definitions}, \href{https://docs.kalshi.com/api-reference/events/get-events}{events and milestones}, \href{https://docs.kalshi.com/api-reference/market/batch-get-market-candlesticks}{market candlesticks} and \href{https://docs.kalshi.com/api-reference/historical/get-historical-trades}{historical trades}. API documentation. Data snapshot assembled December 19, 2026.}
 \reference{fees}{Kalshi. 2026b. \href{https://kalshi.com/docs/kalshi-fee-schedule.pdf}{Fee schedule}, effective July 7, and \href{https://docs.kalshi.com/getting_started/fee_rounding}{fee rounding for direct and non-direct members}. Series and event metadata in the study snapshot supplement the published schedule.}
@@ -575,5 +646,9 @@ The author proposed the research question. OpenAI Codex assisted with research d
 \reference{eye}{Kalshi Eye. 2026. \href{https://kalshieye.com/data/kalshi/kxnflgame/}{NFL Game (KXNFLGAME), top of book, every change}. \href{https://kalshieye.com/data/kalshi/kxbtc15m/}{Bitcoin 15-minute book, trade and incident files}. October 25 sample.}
 \reference{lobster}{LOBSTER. \href{https://php.lobsterdata.com/info/DataSamples.php}{Nasdaq Historical TotalView-ITCH sample files} and \href{https://php.lobsterdata.com/info/DataStructure.php}{output structure}. Ten levels, AAPL, AMZN, GOOG, INTC and MSFT, June 21, 2012.}
 \reference{archive}{michael3vili. 2026. \href{https://github.com/michael3vili/Kalshi-Sports-Market-Data/tree/aa0d311c2372e99db032e638d48e5a3b096aa64b}{Kalshi Sports Market Data}. One-second depth snapshots. GitHub repository, revision \texttt{aa0d311c2372}. Original source files were verified against the pinned tree.}
+\reference{itch}{Nasdaq. Historical sample directories for \href{https://emi.nasdaq.com/ITCH/Nasdaq\%20BX\%20ITCH/}{Nasdaq BX} and \href{https://emi.nasdaq.com/ITCH/Nasdaq\%20PSX\%20ITCH/}{Nasdaq PSX}. TotalView-ITCH 5.0 interface specifications for \href{https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/BXTVITCHSpecification.pdf}{BX} and \href{https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/PSXTVITCHSpecification.pdf}{PSX}. Nine matched dates, December 2018 through January 2020.}
+\reference{psxlate}{Nasdaq. 2019. \href{https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2019-77}{Equity Trader Alert 2019-77}. PSX migration from price setter pro rata to price/time, effective November 1.}
+\reference{bxrule}{Nasdaq BX. 2015. \href{https://listingcenter.nasdaq.com/assets/rulebook/bx/filings/SR-BX-2015-015.pdf}{SR-BX-2015-015}, Exhibit 5, pp.~185--186. Book processing, display and time priority.}
+\reference{psxearly}{Nasdaq OMX. 2014. \href{https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2014-54}{Equity Trader Alert 2014-54}. PSX approval for price setter pro rata. See also \href{https://www.sec.gov/files/rules/sro/phlx/2014/34-72603.pdf}{SEC Release 34-72603}.}
 \endgroup
 \end{document}

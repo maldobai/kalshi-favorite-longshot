@@ -111,6 +111,72 @@ def empty_row(w, side, lag, horizon, status):
         available=0,
         removed=0,
         near_tie=0,
+        prefix_valid=0,
+        pre_lower=0,
+        prefix_totals=0,
+        matched_inferior=0,
+        inferior=0,
+        beyond=0,
+        strict_beyond=0,
+        late_credit=0,
+        conservative_credit=0,
+        joint_credit=0,
+        pre_min=0,
+        pre_max=0,
+        late_min=0,
+        late_max=0,
+        conservative_min=0,
+        conservative_max=0,
+        joint_min=0,
+        joint_max=0,
+    )
+
+
+def before_empty(w, lag, stop, key, q, times, dq, active, near_tie):
+    """Preserve only credit compelled strictly before first depletion.
+
+    The optional through stress is separate. It additionally assumes that
+    worse-price executions can be reallocated by ordinary price priority.
+    """
+    first = times[np.flatnonzero(q + dq.cumsum() == 0)[0]]
+    older = times < first
+    adverse = Counter(
+        (t, k, size)
+        for t, k, size, _ in w.trades
+        if lag < t < stop and (k > 0) == (key > 0) and abs(k) < abs(key)
+    )
+    pre = priority_path(
+        q,
+        zip(times[older].tolist(), dq[older].tolist()),
+        [(t, size) for t, size in active if t < first],
+        below=any(t < first for t, _, _ in adverse),
+    )
+    mask = (
+        (w.venue > lag)
+        & (w.venue < stop)
+        & ((w.level > 0) == (key > 0))
+        & (abs(w.level) < abs(key))
+        & (w.delta < 0)
+    )
+    reductions = Counter(
+        zip(w.venue[mask].tolist(), w.level[mask].tolist(), (-w.delta[mask]).tolist())
+    )
+    matched = adverse & reductions
+
+    def qualifies(buffer):
+        return matched == adverse and any(
+            size >= UNIT and max(first, lag + buffer) < t < stop - buffer
+            for t, k, size in matched
+        )
+
+    return dict(
+        prefix_valid=int(pre.identifiable),
+        pre_lower=pre.lower,
+        prefix_totals=min(UNIT, max(0, pre.available - q)) if pre.identifiable else 0,
+        matched_inferior=sum(matched.values()),
+        inferior=sum(adverse.values()),
+        beyond=int(qualifies(0)),
+        strict_beyond=int(not near_tie and qualifies(1000)),
     )
 
 
@@ -220,6 +286,39 @@ def estimate(w, lag, horizons=HORIZONS):
                 removed=outcome.removed,
                 near_tie=int(np.any((times == lag) | (times == stop)) or ties > 0),
             )
+            row["pre_lower"] = outcome.lower
+            row["prefix_totals"] = row["no_cancel"] if outcome.identifiable else 0
+            if outcome.status == "exhausted" and row["admitted"]:
+                row.update(
+                    before_empty(
+                        w,
+                        lag,
+                        stop,
+                        price,
+                        q,
+                        times[ix],
+                        dq[ix],
+                        active,
+                        row["near_tie"],
+                    )
+                )
+            if not 0 <= row["prefix_totals"] <= row["pre_lower"] <= outcome.upper:
+                raise ArithmeticError("prefix bounds not nested")
+            row["late_credit"] = max(lower, UNIT * row["beyond"])
+            row["conservative_credit"] = max(lower, UNIT * row["strict_beyond"])
+            row["joint_credit"] = max(row["pre_lower"], row["late_credit"])
+            for mode, field in [
+                ("pre", "pre_lower"),
+                ("late", "late_credit"),
+                ("conservative", "conservative_credit"),
+                ("joint", "joint_credit"),
+            ]:
+                a, b = (
+                    (lo, hi)
+                    if row[field] == lower
+                    else pnl_bounds(px, payout, row[field], room, w.maker)
+                )
+                row[mode + "_min"], row[mode + "_max"] = a, b
             if sum((Counter(active) & venue).values()) != outcome.matched:
                 raise ArithmeticError("inconsistent linkage")
             yield row

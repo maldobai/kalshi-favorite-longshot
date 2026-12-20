@@ -14,10 +14,8 @@ BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / "paper/figures"
 INK = "0.04"
 GREY = "0.23"
-GRID = "0.84"
-DARK = "0.08"
 SECONDARY = "0.36"
-DATE = datetime(2026, 12, 19, tzinfo=timezone.utc)
+DATE = datetime(2026, 12, 20, tzinfo=timezone.utc)
 plt.rcParams.update(
     {
         "font.family": "DejaVu Serif",
@@ -61,254 +59,174 @@ def save(fig, name):
     plt.close(fig)
 
 
-def frontier():
-    rows = get("frontier")
-    fig = plt.figure(figsize=(6.38, 2.7))
-    for j, (group, side, title, limits, ticks) in enumerate(
-        [
-            (
-                "NBA_band",
-                "underdog",
-                "(a) NBA underdogs",
-                (-38, 49),
-                [-30, -15, 0, 15, 30, 45],
-            ),
-            (
-                "BTC",
-                "favorite",
-                "(b) Bitcoin favorites",
-                (-2.3, 11.1),
-                [-2, 0, 2, 4, 6, 8, 10],
-            ),
-        ]
-    ):
-        sub = [x for x in rows if x["group"] == group and x["side"] == side]
-        x = [int(z["pct"]) for z in sub]
-        low = [float(z["min_net"]) for z in sub]
-        high = [float(z["max_net"]) for z in sub]
-        ax = fig.add_axes([0.084 + 0.491 * j, 0.254, 0.403, 0.603])
-        ax.set_ylim(*limits)
-        ax.set_xlim(-2, 102)
-        ax.set_yticks(ticks)
-        ax.set_xticks([0, 25, 50, 75, 100])
-        ax.set_title(title, loc="left", fontsize=9.6, pad=6)
-        ax.tick_params(labelsize=8, pad=3)
-        ax.grid(axis="y", lw=0.5, color=GRID)
-        ax.fill_between(x, low, high, color=".88", zorder=1)
-        ax.axhline(0, c="0.23", lw=0.8, ls=(0, (3, 2)), zorder=2)
-        ax.plot(x, low, marker="o", color=INK, ms=3, lw=1.0, zorder=3)
-        ax.plot(x, high, marker="o", mfc="white", color=INK, ms=3, lw=1.0, zorder=3)
-    fig.text(
-        0.5, 0.044, "Share of touch-only orders credited (%)", ha="center", fontsize=9
+def loss_curves():
+    table = get("order_results")
+    base = one(table, feed="BX", design="tag", seconds="60", segment="all")
+    dates = [
+        r
+        for r in get("order_effects")
+        if r["design"] == "tag" and r["stratum"] == "date"
+    ]
+    fig, (left, right) = plt.subplots(
+        1, 2, figsize=(6.43, 2.76), gridspec_kw={"width_ratios": [1.07, 1]}
     )
-    save(fig, "frontier")
-
-
-def allocation():
-    """A fixed illustrative path. The diamond is outside measured depth."""
-    from matplotlib.patches import Rectangle
-
-    fig = plt.figure(figsize=(6.45, 2.63))
-    ax = fig.add_axes([0.005, 0.016, 0.99, 0.97])
-    ax.set(xlim=(0, 9.6), ylim=(-0.12, 4.45))
-    ax.axis("off")
-    cols = (3.42, 5.88, 8.33)
-    for cx, title in zip(cols, ("After addition", "After cancellation", "After trade")):
-        ax.text(cx, 4.17, title, ha="center", va="center", fontsize=9.3)
-    ax.plot([0.04, 9.55], [3.87, 3.87], lw=0.65, color=GREY)
-    for x, v in zip(cols, (4, 2, 1)):
-        ax.text(x, 3.51, str(v), ha="center", va="center", fontsize=10)
-    ax.text(0.035, 3.51, "Visible quantity", va="center", fontsize=9)
-    ax.plot([0.04, 9.55], [3.16, 3.16], lw=0.55, color=GRID)
-    for i, (title, items, caption) in enumerate(
-        [
-            ("Cancel ahead", ["AATT", "TT", "T"], "One unit of credit"),
-            ("Cancel behind", ["AATT", "AA", "A"], "No credit"),
-        ]
-    ):
-        y = 2.64 - i * 1.37
-        ax.text(0.035, y, title, va="center", fontsize=9.1)
-        for j, (cx, units) in enumerate(zip(cols, items)):
-            pos = units.count("A")
-            nodes = list(units)
-            if not (i == 0 and j == 2):
-                nodes.insert(pos, "X")
-            for k, ch in enumerate(nodes):
-                x = cx + (k - (len(nodes) - 1) / 2) * 0.39
-                if ch == "X":
-                    ax.plot(
-                        x,
-                        y,
-                        marker="D",
-                        ms=6.0,
-                        color=INK,
-                        markerfacecolor="white",
-                        markeredgewidth=1.1,
-                    )
-                else:
-                    ax.add_patch(
-                        Rectangle(
-                            (x - 0.151, y - 0.16),
-                            0.302,
-                            0.32,
-                            lw=0.72,
-                            facecolor=INK if ch == "A" else ".80",
-                            edgecolor=INK,
-                        )
-                    )
-            if j < 2:
-                ax.text(cx + 1.23, y, "→", fontsize=11, ha="center", va="center")
-        ax.text(
-            cols[-1],
-            y - 0.40,
-            caption,
-            ha="center",
-            va="center",
-            fontsize=8.4,
-            style="italic",
-        )
-    ax.plot([0.04, 9.55], [0.44, 0.44], lw=0.55, color=GRID)
-    for x, m, c, text in [
-        (0.18, "s", INK, "Original size"),
-        (3.59, "D", "white", "Hypothetical bid"),
-        (7.14, "s", ".80", "Later size"),
+    fig.subplots_adjust(left=0.085, right=0.986, bottom=0.20, top=0.85, wspace=0.53)
+    for ax, tag in [
+        (left, "A. Cost of an unresolved case"),
+        (right, "B. Loss by trading date"),
     ]:
-        ax.plot(x, 0.08, marker=m, ms=5.8, mec=INK, mfc=c, mew=0.85)
-        ax.text(x + 0.25, 0.08, text, fontsize=8.5, va="center")
-    save(fig, "allocation")
-
-
-def horizons():
-    observations = get("queue_bounds")
-    fig = plt.figure(figsize=(6.45, 2.99))
-    for j, (sample, lead, title) in enumerate(
-        [("football", "15", "(a) NFL"), ("bitcoin", "5", "(b) Bitcoin")]
-    ):
-        points = sorted(
-            (
-                r
-                for r in observations
-                if r["sample"] == sample
-                and r["lead"] == lead
-                and r["side"] == "underdog"
-                and r["lag_ms"] == "250"
-            ),
-            key=lambda z: int(z["seconds"]),
+        ax.set_title(tag, loc="left", fontsize=9.2, fontweight="semibold", pad=11)
+        ax.tick_params(labelsize=8)
+    for key, label, style, color in [
+        ("path", "Ordered", "-", INK),
+        ("min_last", "Min. depth + last trade", "--", GREY),
+        ("minimum", "Min. depth only", ":", SECONDARY),
+    ]:
+        e = int(base[key + "_error"]) - int(base["terminal_error"])
+        gain = int(base["terminal_unresolved"]) - int(base[key + "_unresolved"])
+        left.plot(
+            [0, 8],
+            [10000 * (e - gain * x) / int(base["n"]) for x in [0, 0.08]],
+            style,
+            color=color,
+            linewidth=1.45,
+            label=label,
         )
-        x = list(range(len(points)))
-
-        def y(k):
-            return [100 * float(r[k]) / int(r["n"]) for r in points]
-
-        ax = fig.add_axes([0.083 + 0.49 * j, 0.225, 0.406, 0.526])
-        ax.set_xlim(-0.22, 6.24)
-        ax.set_ylim(-5, 105)
-        ax.grid(axis="y", color=GRID, lw=0.6)
-        ax.set_yticks([0, 25, 50, 75, 100])
-        ax.set_xticks(x, [str(v["seconds"]) for v in points])
-        ax.tick_params(pad=4, labelsize=8)
-        ax.set_title(title, pad=7, fontsize=10, loc="left")
-        ax.fill_between(x, y("lower_units"), y("upper_units"), color=".87", zorder=1)
-        ax.plot(x, y("lower_units"), color=GREY, lw=0.9, marker="_", ms=5)
-        ax.plot(
-            x, y("upper_units"), color=GREY, lw=1.25, marker="o", mfc="white", ms=4.4
-        )
-        ax.plot(
-            x, y("naive_units"), color=INK, lw=1.20, ls=(0, (4, 2)), marker="s", ms=3.6
-        )
-    fig.text(
-        0.5,
-        0.048,
-        "Order lifetime (seconds, discrete horizons)",
-        ha="center",
-        fontsize=9,
+    left.axhline(0, lw=0.7, color="0.5", zorder=0)
+    left.set_xlim(0, 8)
+    left.set_ylim(-1.02, 1.18)
+    left.set_yticks([-1, -0.5, 0, 0.5, 1])
+    left.set_xticks([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    left.set_xlabel("Undecided cost (% of an error)", fontsize=8.3)
+    left.set_ylabel("Change in loss per 10,000", fontsize=8.2)
+    left.legend(
+        loc="upper right", fontsize=7.0, frameon=False, handlelength=2.1, borderpad=0.02
     )
-    fig.text(0.01, 0.933, "Units per 100 signals", fontsize=9.2)
-    from matplotlib.patches import Patch
+    cross = (
+        100
+        * (int(base["path_error"]) - int(base["terminal_error"]))
+        / (int(base["terminal_unresolved"]) - int(base["path_unresolved"]))
+    )
+    left.plot(cross, 0, "o", ms=3.8, color="k")
+    left.annotate(
+        f"{cross:.2f}%",
+        xy=(cross, 0),
+        xytext=(4.4, 0.22),
+        ha="center",
+        fontsize=7.4,
+        arrowprops=dict(arrowstyle="-", lw=0.65, color=GREY),
+    )
+    right.axvline(0, color="0.55", lw=0.8)
+    right.set_yticks(
+        range(7),
+        [datetime.strptime(t["name"], "%Y%m%d").strftime("%b %d") for t in dates],
+    )
+    right.set_ylim(6.55, -1.20)
+    right.set_xticks([-1, 0, 1, 2])
+    right.set_xlim(-1.63, 2.17)
+    right.set_xlabel("Change in loss per 10,000", fontsize=8.3)
+    for i, t in enumerate(dates):
+        a, b = (float(t["loss_delta_" + v + "_per10k"]) for v in ["1", "5"])
+        right.plot([a, b], [i, i], color="0.60", lw=1.1)
+        right.plot(
+            a,
+            i,
+            "o",
+            ms=4.3,
+            markeredgewidth=0.85,
+            color=INK,
+            mfc="white",
+            label="1%" if i == 0 else None,
+        )
+        right.plot(
+            b,
+            i,
+            "s",
+            ms=3.6,
+            markeredgewidth=0.85,
+            color=INK,
+            label="5%" if i == 0 else None,
+        )
+    right.legend(
+        ncol=2,
+        loc="upper right",
+        frameon=False,
+        fontsize=7.5,
+        borderaxespad=0.1,
+        handletextpad=0.1,
+        columnspacing=1.2,
+    )
+    save(fig, "loss")
 
+
+def comparison():
+    table = get("venue_rates")
+    dates = sorted(set(x["date"] for x in table) - {"pooled"})
+    fig, ax = plt.subplots(figsize=(6.43, 2.72))
+    fig.subplots_adjust(left=0.09, right=0.983, bottom=0.20, top=0.81)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="0.89", lw=0.55)
+    ax.set_xlim(-0.50, len(dates) - 0.50)
+    ax.set_xticks(
+        range(len(dates)),
+        [datetime.strptime(d, "%Y%m%d").strftime("%b %d\n%Y") for d in dates],
+    )
+    ax.tick_params(labelsize=8)
+    for j, d in enumerate(dates):
+        vals = [float(one(table, venue=v, date=d)["per10k"]) for v in ("BX", "PSX")]
+        ax.plot([j, j], vals, color="0.63", lw=1.25)
+        ax.plot(
+            j,
+            vals[0],
+            "o",
+            markerfacecolor="white",
+            markeredgewidth=1.05,
+            color=INK,
+            ms=5,
+        )
+        ax.plot(j, vals[1], "s", color=INK, ms=4.0)
+    cut = sum(t < "20191101" for t in dates) - 0.5
+    ax.axvline(cut, color=".42", lw=0.8, ls=(0, (4, 3)))
+    ax.set_ylabel("Failures per 10,000 tags", fontsize=8.6)
+    ax.set_ylim(bottom=-0.03 * ax.get_ylim()[1], top=ax.get_ylim()[1] * 1.04)
+    for x, txt in [
+        ((cut - 0.5) / 2, "PSX under price setter pro rata"),
+        ((cut + len(dates) - 0.5) / 2, "PSX under time priority"),
+    ]:
+        ax.text(
+            x,
+            1.065,
+            txt,
+            fontsize=8.1,
+            ha="center",
+            va="bottom",
+            transform=ax.get_xaxis_transform(),
+        )
     fig.legend(
         handles=[
             Line2D(
                 [],
                 [],
-                marker="s",
-                ms=4,
-                lw=1,
+                marker=mk,
                 color=INK,
-                ls="--",
-                label="At-price volume",
-            ),
-            Line2D(
-                [], [], marker="o", ms=4, lw=1, color=GREY, mfc="w", label="Upper limit"
-            ),
-            Patch(facecolor=".87", label="Full range"),
+                markerfacecolor=face,
+                lw=0,
+                ms=4.7,
+                label=name,
+            )
+            for mk, face, name in [("o", "white", "BX"), ("s", INK, "PSX")]
         ],
-        ncol=3,
-        loc="upper right",
-        bbox_to_anchor=(1.005, 1.025),
-        frameon=False,
-        handlelength=1.6,
-        columnspacing=1.0,
-        fontsize=8.1,
-    )
-    save(fig, "horizons")
-
-
-def validation():
-    fig = plt.figure(figsize=(6.45, 3.08))
-    ax = fig.add_axes([0.128, 0.191, 0.83, 0.679])
-    ax.set_xlim(-0.5, 37)
-    ax.set_ylim(-0.6, 5.6)
-    ax.grid(axis="x", lw=0.55, color=GRID)
-    bench = get("tagged")
-    ax.set_yticks(range(6), [v["symbol"] for v in bench[::-1]])
-    ax.set_xticks(range(0, 36, 5))
-    ax.tick_params(pad=5, labelsize=8.7)
-    ax.axhline(0.47, lw=0.65, color=GREY)
-    for j, z in enumerate(bench[::-1]):
-
-        def rate(k):
-            return 100 * int(z[k]) / int(z["n"])
-
-        ax.plot(
-            [rate("forced"), rate("possible")],
-            [j, j],
-            color=".54",
-            lw=3.6,
-            solid_capstyle="butt",
-        )
-        for k, m, c in [
-            ("touch", "s", "white"),
-            ("trade_only", "^", "white"),
-            ("realized", "o", INK),
-        ]:
-            ax.plot(rate(k), j, ms=5.2, mec=INK, mfc=c, marker=m, mew=1)
-    ax.set_xlabel("Share of sampled orders (%)", labelpad=6, fontsize=8.9)
-    leg = [Line2D([], [], color=".54", lw=3.6, label="Ordered range")]
-    for text, m, c in [
-        ("Any print", "s", "white"),
-        ("Trade volume only", "^", "white"),
-        ("Observed", "o", INK),
-    ]:
-        leg.append(
-            Line2D([], [], marker=m, ms=4.8, mec=INK, mfc=c, ls="none", label=text)
-        )
-    fig.legend(
-        handles=leg,
-        ncol=4,
         loc="upper center",
-        bbox_to_anchor=(0.52, 1.015),
-        columnspacing=1.1,
-        handletextpad=0.45,
-        handlelength=1.5,
         frameon=False,
-        fontsize=8.4,
+        fontsize=8.0,
+        handletextpad=0.12,
+        columnspacing=1.45,
+        borderaxespad=0.05,
+        ncol=2,
     )
-    save(fig, "tagged")
+    save(fig, "venues")
 
 
 if __name__ == "__main__":
-    allocation()
-    horizons()
-    validation()
-    frontier()
+    loss_curves()
+    comparison()

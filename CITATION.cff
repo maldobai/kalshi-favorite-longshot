@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "Please cite the working paper when referring to this analysis."
-title: "Queue Priority and the Measurement of Passive Execution"
+title: "When Does Message Order Improve Execution Bounds?"
 type: software
-version: "3.0"
+version: "4.0"
 authors:
   - family-names: Aldobai
     given-names: Mohammed
@@ -14,10 +14,10 @@ keywords:
   - partial identification
 preferred-citation:
   type: report
-  title: "Queue Priority and the Measurement of Passive Execution: Evidence from Kalshi and a Nasdaq Order-Level Benchmark"
+  title: "When Does Message Order Improve Execution Bounds? Evidence from Nasdaq BX, Nasdaq PSX, and Kalshi"
   authors:
     - family-names: Aldobai
       given-names: Mohammed
   year: 2026
-  version: "3.0"
+  version: "4.0"
   notes: "Working paper for private review. Not peer reviewed."
