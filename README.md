@@ -1,56 +1,50 @@
-# When Does Displayed Price Identify Queue Priority?
+# Withdrawal Uncertainty and the Identification of Passive Execution
 
-*Evidence from Nasdaq Order Messages*
+Mohammed Aldobai · Private working paper · December 20, 2026 · Version 6.0
 
-Mohammed Aldobai · Private working paper · December 20, 2026 · Version 5.0
+[Paper](paper/favorites-and-underdogs.pdf) · [Design](docs/withdrawal-design.md) · [Replication](docs/equity-replay.md) · [Data dictionary](docs/equity-data.md) · [Release status](RIGHTS.md)
 
-[Paper](paper/favorites-and-underdogs.pdf) · [Main design](docs/price-priority-design.md) · [Replication](docs/equity-replay.md) · [Data dictionary](docs/equity-data.md) · [Release status](RIGHTS.md)
+A bid for three shares joins one older share. One share cancels, two shares trade and the final share cancels. Which cancellation belonged to the new bidder? The same public history is consistent with zero or two shares executed before that bidder first withdrew.
 
-The price where the book loses shares can differ from the price at which those shares trade. The paper asks when the order of display identifies which order trades first, and which first fills can still be determined if the identities of the orders are withheld.
+The paper derives sharp marginal execution bounds for an order already in the book and grades them against actual exchange references. It varies what a reviewer learns about the first nontrade reduction while keeping the outside clock fixed. A separate experiment requires that every debit assigned to the selected order be assigned in full. The remaining book is pooled. Intervals summed across overlapping orders can be conservative.
 
-## Evidence
+## Main results
 
-The main test uses 13 previously unused Nasdaq Stock Market dates from October 2019 to June 2026. The five primary stocks are AAPL, AMZN, GOOG, INTC and MSFT. An additional group follows 27 prespecified stock positions on the same dates. A separate March 2020 BX session and nine earlier matched BX and PSX dates address differences across trading venues.
+The development sample contains 2,162,835 qualifying orders and 160,126,080 submitted shares in five stocks on 13 Nasdaq dates. Baseline service is unrestricted and aggregate debits are divisible.
 
-An execution passes older displayed interest if a reference that arrived earlier remains active on the same side and displayed price. Among contested executions in the five stocks, this happens in **1.16% at the display** (23,012 of 1,984,477) and **90.38% away from the display** (47,894 of 52,990). The price class is learned at execution. In every one of the 23,012 at-display cases, the executing order first appeared between 9:30 and 9:35 Eastern, even when it traded much later.
+| Withdrawal information | Width per 100 shares | First fill unresolved | Signed 60-second mark, bp |
+|---|---:|---:|---:|
+| No link | 37.41 | 872,348 | [−0.6428, 0.5572] |
+| Status | 7.13 | 175,517 | [−0.1143, 0.0503] |
+| Elapsed second | 2.41 | 72,411 | [−0.0758, 0.0037] |
+| First trade before withdrawal | 1.51 | 38,919 | [−0.0604, −0.0137] |
+| Exact event | 1.36 | 37,922 | [−0.0586, −0.0156] |
+| Linked withdrawal size | 0.15 | 2,912 | [−0.0415, −0.0375] |
 
-The exploratory ranking comparison was recorded before scoring the last seven Nasdaq dates. Across both groups on those dates, the earliest display and the lowest live reference point to different orders in 13,759 contested at-display executions. The lowest reference trades in every disagreement. This does not establish a universal receipt-order rule.
+The second captures 93.9% of the reduction available between no link and linked size. On seven additional Nasdaq dates with 835,290 orders in the five stocks, the figure is 94.1%. Those dates overlap earlier work on other venues. The signed intervals are basis points of initial notional on orders with complete valuation clocks. The calculation cannot establish returns from submitting new orders.
 
-[Direct counts](evidence/fresh/events.csv) · [By date](evidence/summary/daily.csv) · [Venue comparisons](evidence/summary/regimes.csv) · [Sources and clocks](evidence/fresh/sessions.csv)
+The exploratory binary disclosure asks whether withdrawal preceded a cutoff chosen from the anonymous history. On the 160,913 development withdrawals for which status alone leaves ambiguity about the two endpoints, the answer reproduces both exact-event endpoints in 93.1% of cases. Exact event identification can still leave multiple feasible outcomes. On the 13 original dates, the simple first-trade question has lower average width than the rule minimizing worst-case endpoint error. The ordering reverses slightly on the two May files, where the minimax rule leaves 0.844 shares of width per 100 versus 0.864 for the first-trade question. The comparison between the two binary questions is exploratory. The [dated follow-up](docs/withdrawal-sensitivity.md) distinguishes the exploratory design from the two May checks.
 
-## Recovering first fills
+[Widths and marks](evidence/withdrawal_summary/frontier.csv) · [Date comparisons](evidence/withdrawal_summary/sessions.csv) · [Binary disclosure](evidence/withdrawal_summary/disclosure_sessions.csv) · [Source checks](evidence/withdrawal/files.csv) · [Coverage](evidence/withdrawal/stocks.csv)
 
-Each method sees the same exposure for 2,164,618 submitted orders in the five stocks. The exposure lasts at most 60 seconds and ends before any withdrawal by that order. The actual execution reference is withheld from the decision rules. A conflict stays open. All counts include observations with no trading.
-
-| Rule | Open | False positive | False negative | Conflicts within open |
-|---|---:|---:|---:|---:|
-| Pure time priority, totals | 21,509 | 1,200 | 252 | 0 |
-| Pure time priority, ordered | 14,280 | 1,522 | 407 | 101 |
-| Common price flag, totals | 24,138 | 0 | 0 | 0 |
-| Common price flag, ordered | 18,775 | 0 | 0 | 0 |
-| Mixed priority, totals | 24,047 | 0 | 0 | 0 |
-| Mixed priority, ordered | 18,590 | 0 | 0 | 0 |
-
-For histories with a price discrepancy, both rules call a fill only if the original order could no longer fit in the remaining depth. Holding this treatment fixed, message order resolves **5,363 additional cases correctly**, or **24.78 per 10,000**, without an observed additional error. Of those 5,363 cases, 4,779 end when the order is withdrawn. The additional stocks supply 4,439,254 tags on the same dates and 11,309 additional correct calls. The study reconstructs outcomes of orders actually displayed. It cannot establish how an added order would trade or what it would earn.
-
-[Rules and losses](evidence/summary/rules.csv) · [Omit one date, week, month or stock](evidence/summary/omissions.csv) · [Exposure endings](evidence/fresh/exposures.csv) · [Sampling checks](evidence/fresh/sampling.csv)
+The complete order replay covers 15,606,383 submissions in 46 venue-days. A separate Python reconstruction on 4,436,795 orders agrees in all 12,672 aggregate checks. In the [July quote comparison](docs/quote-check.md), cumulative round-lot prices match the separately reported best price on all 206,615 sampled sides with a positive price in either series. The primary midpoint still uses all displayed sizes. A front-service assumption can exclude the true quantity on NYSE and on the earlier PSX dates. See [interval failures](evidence/withdrawal_summary/frontier.csv).
 
 ## Reproduce
 
-The arithmetic check needs only the Python 3.12 standard library. The tests also use C++17 and zlib. The PDF build uses the [reference environment](requirements.txt) and Tectonic.
+The first command requires only the Python 3.12 standard library. The tests also use C++17 and zlib. Typesetting uses Matplotlib and Tectonic. The historical PDF filename is preserved for existing links.
 
 ```sh
-python3.12 -S -B -m study.summary_tables
+python3.12 -S -B -m study.withdrawal_summary
 make verify PYTHON=python3.12
 make paper PYTHON=python3.12
 ```
 
-For a replay from independently obtained inputs, use the [staging and verification instructions](docs/equity-replay.md) and run `make equities` and `make check-events`. The historical manuscript filename is preserved for existing links. The [mixed model](docs/mixed-service-addendum.md) preceded scoring. Separate dated records document the [opening period](docs/opening-priority.md), [reference order](docs/reference-rank.md) and [primary listing](docs/listing-check.md) investigations. These records are internal and the files are a concentrated historical sample.
+For a complete replay from separately obtained inputs see the [equity guide](docs/equity-replay.md). The [design](docs/withdrawal-design.md), [venue extension](docs/withdrawal-venue.md) and [implementation note](docs/withdrawal-interpretation.md) predate the first extension estimates. These are internal records. OpenAI Codex assisted with design, implementation, calculations and drafting. The paper awaits independent review.
 
 ## Private historical supplement
 
-The [separate Kalshi supplement](paper/kalshi-supplement.pdf) retains the original favorite and underdog screen, cost assumptions and fee-free resting-order scenarios. All eight pooled portfolios lose after the modeled transaction fees. The historical passive scenarios lack observed order acknowledgments and fills. Their results are conditional on execution assumptions. The equity paper can be rebuilt separately.
+The [Kalshi supplement](paper/kalshi-supplement.pdf) retains the earlier favorites and underdogs screen, modeled fees and passive-order scenarios. All eight pooled ask portfolios lose after modeled charges. A fee-free limit order remains an execution scenario. The archive cannot show that such an order was acknowledged or filled. The supplement stands separately from the equity evidence.
 
-[Historical inputs](docs/data.md) · [Execution assumptions](docs/execution.md) · [Reproduction](docs/replication.md) · [Future test design](docs/prospective.md)
+[Historical inputs](docs/data.md) · [Execution assumptions](docs/execution.md) · [Full reproduction](docs/replication.md) · [Earlier priority study](docs/price-priority-design.md)
 
-Use `make supplement` for that PDF and `make reproduce` for the full offline comparison with all separately permitted source files. No original feeds, raw market histories, account information, credentials or trading clients are included.
+Use `make supplement` for the companion PDF, `make original-equities` for the archived priority analysis and `make reproduce` for the full offline comparison with separately authorized files. No raw feeds, individual order histories, credentials, account data or trading clients are included.

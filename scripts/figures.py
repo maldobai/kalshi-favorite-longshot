@@ -1,4 +1,4 @@
-"""Rebuild the black-and-white manuscript figures from released counts."""
+"""Rebuild the equity manuscript's grayscale figures from verified counts."""
 
 from datetime import datetime, timezone
 import matplotlib
@@ -7,11 +7,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
-from study.price_check import PANEL, ROOT, select, total, groups, err, check
-from study.price_measures import bundle, rate, by_day
 
-INK = "#141414"
-GREY = "#666666"
+from study.withdrawal_data import ROOT
+from study.withdrawal_check import pick
+from .tables import study, PANELS, NAMES
+
+BLACK = "#101010"
+GRAY = "#606060"
 GRID = "#dedede"
 STAMP = datetime(2026, 12, 20, tzinfo=timezone.utc)
 plt.rcParams.update(
@@ -20,202 +22,224 @@ plt.rcParams.update(
         "font.size": 9,
         "pdf.fonttype": 42,
         "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.spines.left": False,
         "axes.spines.bottom": False,
+        "axes.spines.left": False,
+        "axes.spines.right": False,
         "axes.axisbelow": True,
         "xtick.major.size": 0,
         "ytick.major.size": 0,
-        "xtick.color": INK,
-        "ytick.color": INK,
-        "axes.labelcolor": INK,
+        "xtick.color": BLACK,
+        "ytick.color": BLACK,
         "axes.unicode_minus": True,
     }
 )
 
 
-def write(fig, name, dest):
-    dest.mkdir(exist_ok=True, parents=True)
+def save(fig, out, name):
+    out.mkdir(exist_ok=True, parents=True)
     fig.savefig(
-        dest / (name + ".pdf"),
-        dpi=220,
-        metadata={"CreationDate": STAMP, "ModDate": STAMP, "Creator": "Matplotlib"},
+        out / ("w-" + name + ".pdf"),
+        dpi=260,
+        metadata={
+            "CreationDate": STAMP,
+            "ModDate": STAMP,
+            "Creator": "Matplotlib",
+            "Author": "Mohammed Aldobai",
+        },
     )
     plt.close(fig)
 
 
-def line_handles(a, b):
-    return [
-        Line2D(
-            [], [], marker=mk, color=INK, markerfacecolor=face, lw=0, ms=4.8, label=lab
-        )
-        for mk, face, lab in [("o", "white", a), ("s", INK, b)]
-    ]
+def heads(ax, title):
+    ax.set_title(title, fontweight="bold", fontsize=9.5, loc="left", pad=10)
+    ax.grid(axis="x", color=GRID, lw=0.52)
 
 
-def daily(fresh, dest):
-    cohorts = [by_day(bundle(fresh, k, "Nasdaq")) for k in ("core", "other")]
-    target = [r["date"] for r in cohorts[0]]
-    if target != [r["date"] for r in cohorts[1]]:
-        raise ValueError("date support differs")
-    height = 0.21 * len(target) + 1.10
-    fig, axes = plt.subplots(1, 3, figsize=(6.46, height), sharey=True)
-    fig.subplots_adjust(
-        left=0.155,
-        right=0.985,
-        top=1 - 0.64 / height,
-        bottom=0.32 / height,
-        wspace=0.21,
+def item(key, marker="o", open_face=False, shade=BLACK, ls="none"):
+    return Line2D(
+        [0],
+        [0],
+        color=shade,
+        marker=marker,
+        ms=4.5,
+        mfc="white" if open_face else shade,
+        mew=0.85,
+        linestyle=ls,
+        label=key,
+        lw=1.1,
     )
-    ypos = list(range(len(target)))
-    labels = [datetime.strptime(k, "%Y%m%d").strftime("%d %b %Y") for k in target]
-    for j, (ax, k, title) in enumerate(
-        zip(
-            axes,
-            ("ordinary_rate", "different_rate", "right_rate"),
-            ("A. At display (%)", "B. Off display (%)", "C. New correct"),
-        )
-    ):
-        ax.set_title(title, fontsize=8.6, fontweight="bold", pad=9)
-        ax.set_ylim(len(target) - 0.5, -0.5)
-        ax.set_yticks(ypos, labels, fontsize=7.9)
-        ax.tick_params(axis="x", labelsize=7.7)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=4, min_n_ticks=3))
-        a, b = ([r[k] for r in c] for c in cohorts)
-        for i, (small, large) in enumerate(zip(a, b)):
-            ax.axhline(i, color=GRID, lw=0.45, zorder=-1)
-            ax.plot([small, large], [i, i], lw=0.85, c="0.48")
-        ax.plot(a, ypos, "o", ms=4.1, mec=INK, mfc="white", mew=0.95)
-        ax.plot(b, ypos, "s", ms=3.1, c=INK)
-        ax.set_xlim(left=0)
-        mx = max(a + b)
-        if j == 1:
-            lower = 5 * int((min(a + b) - 1) // 5)
-            ax.set_xlim(lower, 100.8)
-        elif mx > 0:
-            ax.set_xlim(-0.05 * mx, mx * 1.06)
-    fig.legend(
-        handles=line_handles("Five stocks", "Additional stocks"),
-        loc="upper center",
-        ncol=2,
-        frameon=False,
-        fontsize=8.5,
-        borderaxespad=0.15,
-        handletextpad=0.15,
-        columnspacing=1.5,
-    )
-    write(fig, "daily", dest)
 
 
-def bins(fresh, dest):
-    p = bundle(fresh, "core", "Nasdaq")
-    q = total(p["tags"])
-    plain = total(select(p["tags"], different=0))
-    figs, axes = plt.subplots(1, 2, figsize=(6.46, 2.73))
-    figs.subplots_adjust(left=0.077, right=0.981, bottom=0.16, top=0.735, wspace=0.27)
-    keys = ["E", "ms5000", "ms1000", "ms100", "ms10", "ms1", "P"]
-    periods = ["All", "5 s", "1 s", "100", "10", "1", "Path"]
-    for ax, label, field in zip(
-        axes, ("A. Undecided per 10,000", "B. Errors per 10,000"), ("open", "mistakes")
-    ):
-        ax.set_title(label, pad=10, fontsize=9.2, fontweight="bold")
-
-        def raw(v, m):
-            return v[m + "_open"] if field == "open" else err(v, m)
-
-        for values, style in (
-            ([rate(raw(q, m), q["n"]) for m in keys], "solid"),
-            (
-                [
-                    rate(raw(plain, m) + raw(q, "flag_E") - raw(plain, "E"), q["n"])
-                    for m in keys
-                ],
-                "dashed",
-            ),
-        ):
-            if style == "solid":
-                ax.plot(
-                    periods, values, color=INK, marker="o", ms=4, mfc="white", lw=1.2
-                )
-            else:
-                ax.plot(
-                    periods, values, color=GREY, ls="--", marker="s", ms=3.2, lw=1.1
-                )
-        ax.grid(axis="y", color=GRID, lw=0.6)
-        ax.tick_params(labelsize=7.7)
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.margins(x=0.065, y=0.12)
-    figs.legend(
-        handles=line_handles("Unconditional FIFO", "Common fallback"),
-        loc="upper center",
-        frameon=False,
-        fontsize=8.3,
-        ncol=2,
-        borderaxespad=0.18,
-        handletextpad=0.15,
-        columnspacing=1.7,
-    )
-    write(figs, "granularity", dest)
-
-
-def comparison(development, dest):
-    fig, (left, right) = plt.subplots(1, 2, figsize=(6.46, 2.88), sharey=True)
-    fig.subplots_adjust(left=0.133, right=0.985, bottom=0.15, top=0.77, wspace=0.12)
-    for ax, group, title in [
-        (left, "core", "A. Five stocks"),
-        (right, "other", "B. Additional stocks"),
-    ]:
-        sample = select(development["tags"], group=group)
-        days = sorted({r["date"] for r in sample})
-
-        def gap(d, flag):
-            parts = groups(
-                [r for r in sample if r["date"] == d and (flag or not r["different"])],
-                ("venue",),
+def dates(r, out):
+    # The dates remain in their design strata. Avoid drawing a time series
+    # between unrelated calendar days.
+    x = []
+    for p in PANELS:
+        days = pick(r.stats["sessions"], panel=p, group="core")
+        if days:
+            x.append((p, days))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.0, 6.45))
+    fig.subplots_adjust(top=0.936, left=0.187, right=0.975, wspace=0.23, bottom=0.132)
+    heads(a, "A. Quantity width")
+    heads(b, "B. Reduction recovered")
+    keys = []
+    labels = []
+    y = 0
+    for p, days in x:
+        for ax in (a, b):
+            ax.text(
+                0,
+                y,
+                NAMES[p],
+                ha="left",
+                va="center",
+                weight="bold",
+                fontsize=8.8,
+                transform=ax.get_yaxis_transform(),
+                bbox=dict(edgecolor="none", facecolor="white", pad=0.6),
             )
-            xs = [parts[v,] for v in ("PSX", "BX")]
-            a, b = [rate(err(j, "P") + j["P_conflict"], j["n"]) for j in xs]
-            return a - b
-
-        a = [gap(d, True) for d in days]
-        b = [gap(d, False) for d in days]
-        ax.set_title(title, fontsize=9.4, fontweight="bold", pad=9)
-        ax.axvline(0, color="0.60", lw=0.7)
-        ax.axhline(6.5, color="0.25", ls=(0, (3, 3)), lw=0.75)
-        ax.set_ylim(8.5, -0.5)
-        ax.set_xlim(-4, 21)
-        ax.set_yticks(
-            list(range(9)),
-            [datetime.strptime(d, "%Y%m%d").strftime("%d %b %y") for d in days],
-        )
-        ax.set_xticks([0, 5, 10, 15, 20])
-        ax.tick_params(labelsize=7.7)
-        for i, d in enumerate(days):
-            ax.plot([a[i], b[i]], [i, i], color="0.50", lw=1)
-        ax.plot(a, range(9), "o", mfc="white", mec=INK, ms=4.5)
-        ax.plot(b, range(9), "s", color=INK, ms=3.1)
+        for z in days:
+            y += 1
+            keys.append(y)
+            labels.append(r.day_name(z["date"]))
+            a.plot([z["one_s"], z["hidden"]], [y, y], color="#868686", lw=0.85)
+            a.plot(z["hidden"], y, "o", mfc="white", mec=BLACK, mew=0.95, ms=4.6)
+            a.plot(z["status"], y, "|", color=GRAY, mew=1.5, ms=6.5)
+            a.plot(z["one_s"], y, "o", color=BLACK, ms=3.75)
+            b.plot(
+                [z["status_recovery"], z["one_s_recovery"]],
+                [y, y],
+                color="#868686",
+                lw=0.85,
+            )
+            b.plot(z["status_recovery"], y, "|", mew=1.5, ms=6.5, color=GRAY)
+            b.plot(z["one_s_recovery"], y, "o", color=BLACK, ms=3.75)
+        y += 1.72
+    for ax in (a, b):
+        ax.set_ylim(y - 1.1, -0.58)
+        ax.set_yticks(keys, labels if ax is a else [""] * len(keys))
+        ax.tick_params(labelsize=8.2)
+    a.set_xlim(-1.5, max(60, a.get_xlim()[1]))
+    a.set_xticks([0, 15, 30, 45, 60])
+    b.set_xlim(min(48, b.get_xlim()[0]), 101)
+    b.set_xticks([50, 60, 70, 80, 90, 100])
+    a.set_xlabel("Shares per 100 submitted", labelpad=6)
+    b.set_xlabel("Percent of no-link to linked gain", labelpad=6)
     fig.legend(
-        handles=line_handles("All exposures", "At-display histories"),
-        loc="upper center",
+        handles=[
+            item("No link", open_face=True),
+            item("Withdrawal status", "|", shade=GRAY),
+            item("Elapsed second"),
+        ],
+        loc="lower center",
+        ncol=3,
         frameon=False,
-        ncol=2,
-        borderaxespad=0.1,
-        fontsize=8.4,
-        handletextpad=0.20,
-        columnspacing=1.65,
+        bbox_to_anchor=(0.56, 0.002),
+        handlelength=1,
+        handletextpad=0.5,
+        fontsize=8.7,
     )
-    write(fig, "psx", dest)
+    save(fig, out, "dates")
 
 
-def generate(fresh, development, directory):
-    daily(fresh, directory)
-    bins(fresh, directory)
-    comparison(development, directory)
+def marks(r, out):
+    z = [
+        ("status", "Status"),
+        ("five_s", "5 seconds"),
+        ("one_s", "1 second"),
+        ("ms100", "100 ms"),
+        ("ms10", "10 ms"),
+        ("ms1", "1 ms"),
+        ("exact", "Exact event"),
+        ("balance", "Linked size"),
+        ("split", "Endpoint split"),
+    ]
+    panels = [p for p in ("initial", "seven", "month_day") if p in r.blocks]
+    fig, axes = plt.subplots(1, len(panels), figsize=(7.08, 3.32), squeeze=False)
+    fig.subplots_adjust(top=0.857, left=0.185, right=0.98, wspace=0.20, bottom=0.23)
+    vals = [r.measure(i, p) for p in panels for i, _ in z]
+    lo = min(0, min(v["lower_bp"] for v in vals))
+    hi = max(0, max(v["upper_bp"] for v in vals))
+    pad = (hi - lo) * 0.08
+    for j, p in enumerate(panels):
+        ax = axes[0, j]
+        heads(ax, "ABC"[j] + ". " + NAMES[p])
+        ax.set_xlim(lo - pad, hi + pad)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]))
+        ax.set_ylim(8.6, -0.43)
+        ax.axvline(0, color=GRAY, lw=0.94, ls="--")
+        ax.axhline(7.5, color=GRID, lw=0.9)
+        for y, (k, _) in enumerate(z):
+            v = r.measure(k, p)
+            low, high = v["lower_bp"], v["upper_bp"]
+            ax.plot([low, high], [y, y], color=BLACK, lw=1.1)
+            ax.plot([low, high], [y, y], "|", color=BLACK, ms=6, mew=1)
+            ax.plot(v["actual_bp"], y, "o", mfc=BLACK, mec="white", mew=0.48, ms=4)
+        ax.set_yticks(
+            list(range(len(z))), [key for _, key in z] if not j else [""] * len(z)
+        )
+        ax.tick_params(axis="x", labelsize=8)
+    fig.text(0.58, 0.066, "Basis points of submitted notional", ha="center", size=9)
+    save(fig, out, "marks")
+
+
+def budget(r, out):
+    fig, axes = plt.subplots(1, 2, figsize=(7.02, 3.35))
+    fig.subplots_adjust(left=0.092, right=0.97, bottom=0.285, top=0.855, wspace=0.20)
+    keys = [
+        ("ideal", "Exact quantity", "none", True, GRAY, ":"),
+        ("by_width", "Mark width", "o", False, BLACK, "-"),
+        ("by_notional", "Notional", "s", True, BLACK, "--"),
+        ("uniform", "Uniform", "none", False, GRAY, "-."),
+    ]
+    for i, p in enumerate(("initial", "seven")):
+        ax = axes[i]
+        points = sorted(
+            pick(r.stats["lookup"], panel=p, group="core"), key=lambda w: w["pct"]
+        )
+        heads(ax, "AB"[i] + ". " + NAMES[p])
+        ax.grid(axis="y", color=GRID, lw=0.52)
+        for col, label, marker, unfilled, shade, line in keys:
+            ax.plot(
+                [v["pct"] for v in points],
+                [v[col] for v in points],
+                label=label,
+                marker=marker,
+                mfc="white" if unfilled else shade,
+                mec=shade,
+                mew=0.8,
+                ms=3.85,
+                ls=line,
+                color=shade,
+                lw=1.2,
+            )
+        ax.set_xticks([0, 10, 25, 50, 75, 100])
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_xlim(-2, 102)
+        ax.set_ylim(-2, 103)
+        ax.tick_params(labelsize=8.4)
+    axes[0].set_ylabel("Width removed (%)", labelpad=5)
+    fig.text(
+        0.53, 0.145, "Records requested (% of uncertain orders)", ha="center", size=9
+    )
+    fig.legend(
+        handles=[item(*x[1:]) for x in keys],
+        loc="lower center",
+        frameon=False,
+        bbox_to_anchor=(0.51, -0.012),
+        ncol=4,
+        handlelength=2.2,
+        columnspacing=1.6,
+        fontsize=8.5,
+    )
+    save(fig, out, "budget")
+
+
+def charts(r, out):
+    dates(r, out)
+    marks(r, out)
+    budget(r, out)
 
 
 if __name__ == "__main__":
-    generate(
-        check(PANEL / "fresh", "fresh"),
-        check(PANEL / "development", "development"),
-        ROOT / "paper/figures",
-    )
+    charts(study(), ROOT / "paper/figures")

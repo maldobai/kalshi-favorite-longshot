@@ -1,23 +1,23 @@
 cff-version: 1.2.0
 message: "Please cite the working paper when referring to this analysis."
-title: "When Does Displayed Price Identify Queue Priority?"
+title: "Withdrawal Uncertainty and the Identification of Passive Execution"
 type: software
-version: "5.0"
+version: "6.0"
 authors:
   - family-names: Aldobai
     given-names: Mohammed
 keywords:
   - market microstructure
-  - queue priority
-  - execution price
   - limit order books
   - partial identification
+  - order cancellation
+  - execution quality
 preferred-citation:
   type: report
-  title: "When Does Displayed Price Identify Queue Priority? Evidence from Nasdaq Order Messages"
+  title: "Withdrawal Uncertainty and the Identification of Passive Execution"
   authors:
     - family-names: Aldobai
       given-names: Mohammed
   year: 2026
-  version: "5.0"
-  notes: "Working paper for private review. Not peer reviewed."
+  version: "6.0"
+  notes: "Working paper for private review. Peer review pending."

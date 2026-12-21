@@ -1,6 +1,6 @@
 # Historical archive and supplement dictionary
 
-The [equity field definitions](equity-data.md) cover the main version 5 results in evidence/fresh, evidence/development and evidence/summary. This file documents the prior study under tables and the supplemental event-market data.
+The [equity field definitions](equity-data.md) cover the current withdrawal paper. The version 5 priority benchmark remains under evidence/fresh, evidence/development and evidence/summary. The [prior dictionary](priority-data.md) documents those fields. This file describes the earlier tables and the event-market supplement.
 
 ## Added supplementary tables
 

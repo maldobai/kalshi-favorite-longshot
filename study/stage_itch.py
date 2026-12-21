@@ -23,6 +23,25 @@ OTHER = tuple(
 )
 
 
+def frames(stream):
+    left = b""
+    while chunk := stream.read(4 << 20):
+        data = left + chunk
+        p = 0
+        while p + 2 <= len(data):
+            size = data[p] * 256 + data[p + 1]
+            pos = p + 2
+            if pos + size > len(data):
+                break
+            if not 11 <= size <= 512:
+                raise ValueError("invalid ITCH frame")
+            yield data[pos : pos + size]
+            p = pos + size
+        left = data[p:]
+    if left:
+        raise ValueError("trailing bytes")
+
+
 def symbols(day):
     return CORE + tuple("DWDP" if x == "DOW" and day < "20190402" else x for x in OTHER)
 
@@ -94,11 +113,12 @@ def validate_receipt(r, spec):
         raise ValueError("invalid message inventory")
 
 
-def stage(spec, src, dest, program):
+def stage(spec, src, dest, program, *, roster=None, channel=False):
     """Receive one archive and require a complete stream before finalizing it."""
     day = spec["date"]
-    target = dest / (day + ".itch.gz")
-    receipt = dest / (day + ".json")
+    stem = spec["file"].removesuffix(".gz") if channel else day
+    target = dest / (stem + (".taq.gz" if channel else ".itch.gz"))
+    receipt = dest / (stem + ".json")
     if target.exists() or receipt.exists():
         raise FileExistsError("use an empty destination for this date")
     with tempfile.TemporaryDirectory(dir=dest) as temp:
@@ -106,7 +126,7 @@ def stage(spec, src, dest, program):
         h = hashlib.sha256()
         n = 0
         with subprocess.Popen(
-            [str(program), "-", str(output), *symbols(day)],
+            [str(program), "-", str(output), *(roster or symbols(day))],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         ) as proc:
@@ -120,9 +140,7 @@ def stage(spec, src, dest, program):
             code = proc.wait()
             if code or n != int(spec["bytes"]):
                 raise ValueError("incomplete archive or framing error")
-            frames, kept, total, opening, close, end = map(
-                int, proc.stdout.read().split(b",")
-            )
+            frames, kept, total, *markers = map(int, proc.stdout.read().split(b","))
         digest, size = selected_hash(output)
         if size != total:
             raise ValueError("selected length differs")
@@ -136,11 +154,15 @@ def stage(spec, src, dest, program):
             frames=frames,
             selected_frames=kept,
             selected_bytes=size,
-            open_markers=opening,
-            close_markers=close,
-            end_markers=end,
         )
-        validate_receipt(doc, spec)
+        if channel:
+            if markers or not 0 <= kept <= frames or not frames:
+                raise ValueError("invalid channel format")
+            doc.update(channel=int(spec["channel"]))
+        else:
+            opening, close, end = markers
+            doc.update(open_markers=opening, close_markers=close, end_markers=end)
+            validate_receipt(doc, spec)
         tmp = Path(temp) / receipt.name
         tmp.write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")
         output.rename(target)

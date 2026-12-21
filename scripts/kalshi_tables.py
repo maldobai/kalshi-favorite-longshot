@@ -194,7 +194,13 @@ def screen(m):
         read("paired"), group="Sports", sample="all", blocking="week", metric="gap_pp"
     )
     nba = find(read("selection"), group="KXNBAGAME")
+    sports = find(read("chronology"), group="Sports")
+    weather = find(read("chronology"), group="Weather")
     m.update(
+        SportsOverlap=num(sports["late_before_last_prior_settlement"]),
+        SportsLate=num(sports["late"]),
+        WeatherOverlap=num(weather["late_before_last_prior_settlement"]),
+        WeatherLate=num(weather["late"]),
         Primary=num(main["primary"]),
         Ledger=num(main["paired_market_times"]),
         Tests=num(main["tests"]),

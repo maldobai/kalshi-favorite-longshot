@@ -1,6 +1,6 @@
 # Event-market supplement and original equity benchmark
 
-For the current main study see the [equity dictionary](equity-data.md), [new design](price-priority-design.md) and [mixed service model](mixed-service-addendum.md). The first three sections below explain the original single-price comparison for cross-checking version 4. The remaining sections document the [separate Kalshi supplement](../paper/kalshi-supplement.pdf).
+For the current main study see the [equity dictionary](equity-data.md), [withdrawal design](withdrawal-design.md) and [observation rules](withdrawal-interpretation.md). The first three sections below explain the original single-price comparison for cross-checking version 4. The remaining sections document the [separate Kalshi supplement](../paper/kalshi-supplement.pdf).
 
 ## Observed first fills on U.S. equity venues
 

@@ -52,7 +52,7 @@
 An execution at a displayed bid need not reach an additional buyer at the back of the queue. In 168 football markets, a rule crediting the first unit of trading at each underdog bid gives 146.12 contracts. Gross removals already cap the potential displacement of recorded trades at two contracts. In one day of 15-minute Bitcoin markets, tracking the order of events before the level disappears raises the minimum underdog credit from eight to 32 contracts under the assumed priority rule. This calculation cannot observe a hypothetical order's actual fill. I also report the favorite and underdog screen that motivated the analysis. No tested portfolio clears all selection requirements.
 \end{abstract}
 \vspace{.5em}
-\noindent\small\textit{Relation to the main study.} This supplement preserves the original prediction-market research separately from \textit{When Does Displayed Price Identify Queue Priority?} Its inputs and assumptions differ. All analyses in this supplement are retrospective. It is excluded from the standalone equity replication package.
+\noindent\small\textit{Relation to the main study.} The historical prediction-market study is separate from \textit{Withdrawal Uncertainty and the Identification of Passive Execution}. A hypothetical bid in these data has no observed withdrawal or fill record. None of this supplement's inputs is required to reproduce the equity paper.
 \normalsize
 \section{What historical trading can reveal}
 \label{sec:kalshi}
@@ -233,7 +233,7 @@ The one-unit modeled taker charge at price $p$ is $0.07\,m p(1-p)$ with multipli
 
 \subsection{Selection and a separate future protocol}
 
-The exploratory search varied timing, series, direction, price bands and activity. A chronological split within each series uses approximately 50\%, 20\% and 30\% of eligible dates, purging earlier events settling at or beyond the next period's first decision. The periods differ across series. The last subsamples have been inspected and are not an untouched market-wide holdout. For block profit $P_b$, count $n_b$, total count $N$, and $G$ occupied calendar blocks, the original test uses
+The exploratory search varied timing, series, direction, price bands and activity. A chronological split within each series uses approximately 50\%, 20\% and 30\% of eligible dates, purging earlier events settling at or beyond the next period's first decision. Even after purging, \resSportsOverlap{} of \resSportsLate{} late sports decisions and \resWeatherOverlap{} of \resWeatherLate{} late temperature decisions precede or coincide with the final earlier settlement in their respective families. These inspected, series-specific periods cannot provide a common forward test. For block profit $P_b$, count $n_b$, total count $N$, and $G$ occupied calendar blocks, the original test uses
 \[
  \hat\mu=\frac{\sum_b P_b}{N},\qquad
  \widehat{\mathrm{se}}=\frac{1}{N}
@@ -241,7 +241,7 @@ The exploratory search varied timing, series, direction, price bands and activit
 \]
 The upper tail is evaluated against $t_{G-1}$ using weeks for spans of 56 days or more and dates otherwise. Sparse or degenerate cases receive $p=1$. All \resTests{} p-values equal one after the step-down correction of \citework{holm}{Holm (1979)}. A selected National Basketball Association (NBA) band with underdog midpoint strictly between 45 and 50 cents returned \resLateReturn\% on \resLate{} late purchases with raw $p=\resLateP$ and adjusted $p=1$. I draw no discovery inference from this search \citework{white}{(White, 2000)}.
 
-An internal NBA protocol in the repository is separate from the equity tests. Version 2 replaces a procedure vulnerable to sparse entries and records the information and activity requirements for one fixed-end evaluation. The program jointly checks decision and entry receipts, including sequence consistency and any change of source. It rejects an entry that is demonstrably older than the decision. The independent-week assumption for its evidence statistic requires substantive support. There are no prospective findings. Without authorized contemporaneous coverage from the start the protocol is inconclusive.
+The separate NBA-v2 plan requires verified decision and entry receipts, a fixed-end evaluation and independent support for conditional independence across weeks. There are no prospective findings. Without authorized contemporaneous coverage from the December 21, 2026 UTC start, the study is inconclusive. A later reconstruction cannot repair an initial gap.
 
 \subsection{The earlier resting-price exercise}
 
